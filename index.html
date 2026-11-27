@@ -17,7 +17,7 @@ window.MODO_CAMPO=(m==='campo');if(window.MODO_CAMPO)document.documentElement.cl
 <meta name="theme-color" content="#1F3A8A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=Jost:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<script>window.TS_BUILD="27/11/2026 16:40";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
+<script>window.TS_VER="2.0";window.TS_BUILD="27/11/2026 16:50";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
 <style>
 /* Layout: blocco note da trincea — testata blu cobalto con scavo e stato, quattro schede (Trincee, US, Esporta, Scavo), contenuti a pannelli; una colonna sul telefono, due sul tablet orizzontale */
 :root{
@@ -1208,7 +1208,7 @@ $('#scavoSel').onchange=e=>{if(e.target.value==='__new'){nuovoScavo=true;S.tab='
 addEventListener('resize',()=>{clearTimeout(window.__rz);window.__rz=setTimeout(()=>{if(S.view==='sezione'){const s=S.docs['sezioni/'+S.openSez];if(s)previewSez({...s,id:S.openSez})}},150)});
 
 /* ---------- avvio */
-$('#ver').textContent='versione '+window.TS_BUILD;
+$('#ver').textContent='versione '+window.TS_VER+' · '+String(window.TS_BUILD).split(' ')[0];
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
   let ricaricata=false;const avevaVersione=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(ricaricata||!avevaVersione)return;ricaricata=true;if(!document.querySelector('#main input:focus,#main textarea:focus'))location.reload()})}
 loadLocal();render();renderSync();if(API.token)sync();
