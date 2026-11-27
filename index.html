@@ -17,7 +17,7 @@ window.MODO_CAMPO=(m==='campo');if(window.MODO_CAMPO)document.documentElement.cl
 <meta name="theme-color" content="#1F3A8A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=Jost:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<script>window.TS_BUILD="27/11/2026 16:20";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
+<script>window.TS_BUILD="27/11/2026 16:40";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
 <style>
 /* Layout: blocco note da trincea — testata blu cobalto con scavo e stato, quattro schede (Trincee, US, Esporta, Scavo), contenuti a pannelli; una colonna sul telefono, due sul tablet orizzontale */
 :root{
@@ -560,7 +560,37 @@ async function schedePdf(recs,sc){
   recs.forEach(r=>drawSheet(sheetSpec(usForPdf(r),scHeader(sc),false),D));return pdf.output('blob');
 }
 const usPdfName=r=>`US ${String(r.numero||'').replace(/[\\/:*?"<>|#%]+/g,'-')||'senza numero'}.pdf`;
+const FS_KEY='sondaggi:',FS_SC=()=>S.cur;
+/* ---- Cartella dello scavo sul computer: ogni esportazione si apre già nella sottocartella giusta (Chrome/Edge su PC) ---- */
+const FS_OK=typeof window.showSaveFilePicker==='function'&&typeof window.showDirectoryPicker==='function'&&!/iPhone|iPad|Android/i.test(navigator.userAgent);
+function fsIdb(){return new Promise((ok,ko)=>{const r=indexedDB.open('taccuino-cartelle',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
+async function fsGet(k){try{const d=await fsIdb();return await new Promise(ok=>{const q=d.transaction('h').objectStore('h').get(k);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})}catch(e){return null}}
+async function fsPut(k,v){try{const d=await fsIdb();await new Promise(ok=>{const t=d.transaction('h','readwrite');t.objectStore('h').put(v,k);t.oncomplete=ok;t.onerror=ok})}catch(e){}}
+function fsSub(name){const n=String(name).toLowerCase();
+  if(/^report/.test(n))return'Report';if(/^(elenco|ricerca)/.test(n)||/\.(xlsx|csv)$/.test(n))return'Elenchi';if(/^sezion/.test(n))return'Sezioni';
+  if(/matrix/.test(n)||/\.(svg|png)$/.test(n))return'Matrix';if(/^(backup|archivio)/.test(n)||/\.json$/.test(n))return'Dati';return'Schede US'}
+async function fsPerm(h,ask){try{if(await h.queryPermission({mode:'readwrite'})==='granted')return true;return ask&&await h.requestPermission({mode:'readwrite'})==='granted'}catch(e){return false}}
+async function fsCartella(scId){return scId?await fsGet(FS_KEY+scId):null}
+async function fsScegli(scId){let h;try{h=await showDirectoryPicker({id:'taccuino-scavo',mode:'readwrite'})}catch(e){return null}await fsPut(FS_KEY+scId,h);return h}
+async function fsScrivi(dir,name,blob){const fh=await dir.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(blob);await w.close()}
+/* true = gestito (salvato o annullato); false = usa il download normale */
+async function fsSave(name,blob,scId){
+  if(!FS_OK||!scId)return false;
+  const sub=fsSub(name);let base=await fsCartella(scId);
+  if(!base){toast('Scegli la cartella di questo scavo sul computer: le esportazioni andranno lì, nelle sottocartelle Schede US, Report, Elenchi.');
+    base=await fsScegli(scId);if(!base)return true;
+    try{const d=await base.getDirectoryHandle(sub,{create:true});await fsScrivi(d,name,blob);toast(`Salvato in ${base.name} / ${sub} / ${name}`);fsLabel();return true}catch(e){return false}}
+  let start=base,dir=null;if(await fsPerm(base,true)){try{dir=await base.getDirectoryHandle(sub,{create:true});start=dir}catch(e){}}
+  try{const fh=await showSaveFilePicker({suggestedName:name,startIn:start});const w=await fh.createWritable();await w.write(blob);await w.close();toast(`${name} salvato`);return true}
+  catch(e){if(e&&e.name==='AbortError')return true;
+    if(dir){try{await fsScrivi(dir,name,blob);toast(`Salvato in ${base.name} / ${sub} / ${name}`);return true}catch(e2){}}
+    return false}
+}
+async function fsLabel(){const el=document.getElementById('fsNome');if(!el)return;const h=await fsCartella(FS_SC());el.textContent=h?h.name:'non ancora scelta'}
+function fsPanel(){return FS_OK?`<div class="fsrow" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px"><span>Cartella sul computer: <b id="fsNome">…</b></span><button type="button" id="fsCambia">Scegli o cambia cartella</button><span class="note" style="flex-basis:100%;margin:0">Le esportazioni si aprono qui, nelle sottocartelle Schede US, Report ed Elenchi.</span></div>`:''}
+function fsBind(){const b=document.getElementById('fsCambia');if(!b)return;fsLabel();b.onclick=async()=>{const h=await fsScegli(FS_SC());if(h){toast('Cartella dello scavo: '+h.name);fsLabel()}}}
 async function offerFile(name,blob){
+  if(await fsSave(name,blob,S.cur))return;
   try{const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
     if(navigator.canShare&&navigator.canShare({files:[f]})&&/iPhone|iPad|Android|Macintosh/i.test(navigator.userAgent)&&'ontouchend' in document){await navigator.share({files:[f],title:name});return}}
   catch(e){if(e&&e.name==='AbortError')return}
@@ -941,6 +971,7 @@ function renderEsporta(){
   const trN=s=>(S.docs['trincee/'+s.trincea]||{}),sz=sezioniScavo(sc.id).filter(s=>!eTr||s.trincea===eTr).sort((a,b)=>nat(trN(a).tipo,trN(b).tipo)||nat(trN(a).numero,trN(b).numero)||nat(a.numero,b.numero));
   $('#main').innerHTML=`<div class="stack"><div class="row"><h2>Esporta</h2><span class="spacer"></span>
     <select id="eTr" style="width:auto"><option value="">Tutto lo scavo</option>${trs.map(t=>`<option value="${esc(t.id)}" ${eTr===t.id?'selected':''}>Solo ${esc(trLabel(t))}</option>`).join('')}</select></div>
+    ${fsPanel()}
     <div class="two">
     <section class="panel"><h3>Sezioni (${sz.length})</h3>
       <div class="row"><div class="seg" id="fmt">${['png','jpg','pdf'].map(f=>`<button data-f="${f}" aria-pressed="${S.fmt===f}">${f.toUpperCase()}</button>`).join('')}</div></div>
@@ -960,6 +991,7 @@ function renderEsporta(){
       <span class="msg" id="mDat"></span></section>
     </div></div>`;
   $$('#fmt button').forEach(b=>b.onclick=()=>{S.fmt=b.dataset.f;persist();$$('#fmt button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
+  fsBind();
   $('#eTr').onchange=e=>{S.eTr=e.target.value;renderEsporta()};
   const say=(id,t,e)=>{const m=$('#'+id);m.innerHTML=t;m.className='msg'+(e?' err':'')};
   const recs=()=>list.filter(u=>!$('#soloComp').checked||u.stato==='completa');
