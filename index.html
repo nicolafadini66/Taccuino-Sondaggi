@@ -17,7 +17,7 @@ window.MODO_CAMPO=(m==='campo');if(window.MODO_CAMPO)document.documentElement.cl
 <meta name="theme-color" content="#1F3A8A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=Jost:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<script>window.TS_VER="2.0";window.TS_BUILD="27/11/2026 16:50";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
+<script>window.TS_VER="3.0";window.TS_BUILD="04/12/2026 10:30";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
 <style>
 /* Layout: blocco note da trincea — testata blu cobalto con scavo e stato, quattro schede (Trincee, US, Esporta, Scavo), contenuti a pannelli; una colonna sul telefono, due sul tablet orizzontale */
 :root{
@@ -292,7 +292,7 @@ const usOf=sc=>coll('us').filter(u=>u.scavo===sc).sort((a,b)=>numSort(a.numero,b
 const findUs=(sc,n)=>{n=normNum(n);return usOf(sc).find(u=>normNum(u.numero)===n)};
 const trLabel=t=>t?`${t.tipo||'TRINCEA'} ${t.numero||'?'}`.toUpperCase():'';
 const trShort=t=>t?(t.tipo==='TRINCEA'||!t.tipo?'Tr. ':t.tipo==='SONDAGGIO'?'Sond. ':t.tipo==='SAGGIO'?'Sagg. ':t.tipo+' ')+(t.numero||'?'):'';
-const sezTitle=s=>{const t=S.docs['trincee/'+s.trincea];return trLabel(t)+(s.numero?', SEZIONE '+s.numero:'')};
+const sezTitle=s=>{const t=S.docs['trincee/'+s.trincea];return trLabel(t)+(s.numero?', SEZIONE '+s.numero:'')+(s.pozzetto?' (POZZETTO '+s.pozzetto+')':'')};
 const sezFileName=s=>sezTitle(s).replace(', ',' - ');
 const sezTot=s=>(s.strati||[]).reduce((a,b)=>a+num(b.cm),0)/100;
 const intest=sc=>[sc?.intest1||[sc?.localita,sc?.anno].filter(Boolean).join(' ').toUpperCase(),sc?.intest2||sc?.cantiere||''];
@@ -340,7 +340,19 @@ function usTrMap(sc){const m={};sezioniScavo(sc).forEach(s=>(s.strati||[]).forEa
 const usLabel=u=>`<b class="mono">US ${esc(u.numero)}</b>${u.breve?' · '+esc(u.breve):u.definizione?' · '+esc(u.definizione):''}`;
 const usBreve=(sc,n)=>{const u=findUs(sc,n);return u&&u.breve||''};
 /* la descrizione detta per uno strato diventa la descrizione breve della US (se non ne ha già una) */
-function takeStrati(sc,strati){return(strati||[]).map(x=>{const u=findUs(sc,x.us);if(u&&x.descr&&!u.breve){u.breve=x.descr;saveUs(u)}return u||!x.descr?{us:x.us,cm:x.cm}:{us:x.us,cm:x.cm,descr:x.descr}})}
+/* strati provvisori: «strato A» finché non si attribuisce il numero di US. La lettera vale per tutto lo scavo finché non è attribuita */
+const pvStrati=(sc,L)=>sezioniScavo(sc).sort((a,b)=>(a.creata||0)-(b.creata||0)).flatMap(s=>(s.strati||[]).filter(x=>x.pv&&!normNum(x.us)&&(!L||x.pv===L)).map(x=>({x,s})));
+const pvDescr=(sc,L)=>{const f=pvStrati(sc,L).find(o=>o.x.descr);return f?f.x.descr:''};
+const pvLettere=sc=>[...new Set(pvStrati(sc).map(o=>o.x.pv))].sort(nat);
+function attribuisci(sc,L,n){n=normNum(n);if(!n||!L)return;const descr=pvDescr(sc,L),altre=[...new Set(pvStrati(sc,L).map(o=>o.x.descr).filter(d=>d&&d!==descr))];
+  sezioniScavo(sc).forEach(s=>{if((s.strati||[]).some(x=>x.pv===L&&!normNum(x.us))){const {id,...dd}=s;dd.strati=dd.strati.map(x=>x.pv===L&&!normNum(x.us)?{us:n,cm:x.cm}:x);put('sezioni/'+id,dd)}});
+  let u=findUs(sc,n),msg;
+  if(!u){u=newUsRec(sc,n,descr?{breve:descr,descDettata:[descr,...altre].join('; ')}:{});msg=`Strato ${L} → US ${n}: creata la scheda${descr?' con la descrizione dettata':''}.`}
+  else{if(descr&&!u.breve){u.breve=descr;u.descDettata=[descr,...altre].join('; ');msg=`Strato ${L} → US ${n}: la descrizione dettata è andata nella scheda.`}
+    else if(descr&&u.breve.trim().toLowerCase()!==descr.trim().toLowerCase()){u.osservazioni=[u.osservazioni,`Strato ${L} (${today()}): ${[descr,...altre].join('; ')}`].filter(Boolean).join('\n');msg=`Strato ${L} → US ${n}: resta la descrizione della US ${n}; quella dello strato ${L} è nelle Osservazioni della scheda.`}
+    else msg=`Strato ${L} → US ${n}.`;saveUs(u)}
+  syncRels(sc);return msg}
+function takeStrati(sc,strati){return(strati||[]).map(x=>{if(x.pv&&!normNum(x.us)){const o={us:'',pv:x.pv,cm:x.cm};if(x.descr&&x.descr!==pvDescr(sc,x.pv))o.descr=x.descr;return o}const u=findUs(sc,x.us);if(u&&x.descr&&!u.breve){u.breve=x.descr;saveUs(u)}return u||!x.descr?{us:x.us,cm:x.cm}:{us:x.us,cm:x.cm,descr:x.descr}})}
 /* US che compaiono nelle sezioni ma non hanno ancora la scheda */
 function usSenzaScheda(sc,sez){const l=(sez?[sez]:sezioniScavo(sc)).flatMap(s=>(s.strati||[]).map(x=>normNum(x.us))).filter(Boolean);return [...new Set(l)].filter(n=>!findUs(sc,n)).sort(numSort)}
 function creaSchede(sc,nums){nums.forEach(n=>{if(findUs(sc,n))return;const d=sezioniScavo(sc).flatMap(s=>s.strati||[]).find(x=>normNum(x.us)===n&&x.descr);
@@ -450,7 +462,7 @@ function drawSez(ctx,s,k,preview){
     if(i<st.length-1)line(0,yb,G.L,yb,INK);
     line(G.qSxExt,yb,0,yb,BLUE);line(G.qSx,y,G.qSx,yb,BLUE);dot(G.qSx,yb,BLUE);
     if(sp>=G.numEm*1.25)text(sp.toFixed(2),G.qSx,mid,G.numEm,BLUE);else thinDims.push({i,mid,t:sp.toFixed(2)});
-    const n=normNum(x.us);
+    const n=normNum(x.us)||x.pv||'';
     if(n){const kind=(findUs(s.scavo,x.us)||{}).segno,house=kind==='struttura';
       const xc=kind==='negativa'?G.L-0.42:G.L/2;                 /* i tagli: numero di fianco, sul lato destro */
       const em=Math.min(G.usEmMax,(sp-0.04)/(house?1.95:1.5));
@@ -499,28 +511,47 @@ function parolaNum(w){let n=0,s=w;
       if(rest in NUMW&&NUMW[rest]<10)return n+DECW[d]+NUMW[rest];if(s.indexOf(r)===0&&(rest==='uno'||rest==='otto'))return n+DECW[d]+NUMW[rest]}}
   return null}
 function interpretaDettato(testo){
-  let t=' '+String(testo||'').toLowerCase().replace(/[’']/g,' ')+' ';
+  let t=' '+String(testo||'').normalize('NFKC').replace(/[\u00AD\u200B-\u200F\u2060-\u206F\uFEFF\uFFFC]/g,'').replace(/[\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]/g,' ').toLowerCase().replace(/[’'"“”«»]/g,' ')+' ';
   t=t.replace(/[a-zàèéìòù]+/g,w=>{const n=parolaNum(w);return n==null||w==='un'||w==='una'?w:String(n)});
   t=t.replace(/(\d)\s*,\s*(\d)/g,'$1.$2');
-  t=t.replace(/\bunit[aà]\s+stratigrafic[ah]e?\b|\bu\.?\s?s\.?(?=\s|\d|$)|\busa\b|\buso\b|\bu\s+esse\b|\bus\b/g,' US ');
-  const out={tipo:null,trincea:null,sezione:null,strati:[],avvisi:[]};
-  const h=t.match(/\b(trincea|sondaggio|saggio|settore)\s*(?:numero|n\.?)?\s*(\d+[a-z]?)\b/);if(h){out.tipo=h[1].toUpperCase();out.trincea=h[2]}
-  const sz=t.match(/\bsezione\s*(?:numero|n\.?)?\s*(\d+[a-z]?)\b/);if(sz)out.sezione=sz[1];
+  t=t.replace(/\bunit[aà]\s+stratigrafic[ah]e?\b|\bu\.?\s?s\.?(?=\s|\d|$)|\busa\b|\buso\b|\buss\b|\bu\s+esse\b|\bus\b|\bstrat[oi]\b|\bunit[aà](?=\s|\d|$)/g,' US ');
+  const SEP='[\\s,.:;\\-–—#°/]*',NUMPRE='(?:numero|num\\.?|nr\\.?|n\\.?\\s*°?|n°)?';
+  const out={tipo:null,trincea:null,sezione:null,pozzetto:'',strati:[],avvisi:[]};
+  const LETN={bi:'b',ci:'c',di:'d',effe:'f',gi:'g',acca:'h',elle:'l',emme:'m',enne:'n',pi:'p',cu:'q',erre:'r',esse:'s',ti:'t',vu:'v',zeta:'z'},LETW=Object.keys(LETN).join('|')+'|[a-z]';
+  const h=t.match(new RegExp('\\b(trincea|sondaggio|saggio|settore)'+SEP+NUMPRE+SEP+'(\\d+[a-z]?)\\b'));if(h){out.tipo=h[1].toUpperCase();out.trincea=h[2]}
+  else{/* trincea con un nome: «trincea fogne bianche», «trincea cavi Enel» */
+    const hn=t.match(/\b(trincea|sondaggio|saggio|settore)\s+(?:per\s+(?:le\s+|la\s+|i\s+|il\s+)?|della\s+|delle\s+|dei\s+|del\s+)?([a-zàèéìòù][a-zàèéìòù0-9.\- ]*?)\s*(?=,|;|\.|\bsezione\b|\bpozzett[oi]\b|\bUS\b|$)/);
+    if(hn&&hn[2].trim()){out.tipo=hn[1].toUpperCase();const w=hn[2].trim().split(/\s+/).slice(0,5).join(' ');out.trincea=w[0].toUpperCase()+w.slice(1)}}
+  const pz=t.match(new RegExp('\\bpozzett[oi]'+SEP+NUMPRE+SEP+'(\\d+[a-z]?)\\b'));out.pozzetto=pz?pz[1].toUpperCase():'';
+  const sz=t.match(new RegExp('\\bsezione'+SEP+NUMPRE+SEP+'(\\d+[a-z]?)\\b'));if(sz)out.sezione=sz[1];
   t.split(/\bUS\b/).slice(1).forEach(p=>{
-    const m=p.match(/^\s*(?:numero|n\.?)?\s*(\d+[a-z]?)\b(.*)$/);if(!m){out.avvisi.push('Numero di US non capito in: “US'+p.trim().slice(0,30)+'”');return}
-    let us=m[1],r=m[2],cm=null,descr='';
+    let us='',pv='',r;
+    const m=p.match(new RegExp('^'+SEP+NUMPRE+SEP+'(\\d+[a-z]?)\\b(.*)$'));
+    if(m){us=m[1].toUpperCase();r=m[2]}
+    else{const ml=p.match(new RegExp('^'+SEP+'(?:lettera\\s+)?('+LETW+')(?=[\\s,.:;\\-–—]|$)(.*)$'));
+      if(ml){pv=(LETN[ml[1]]||ml[1]).toUpperCase();r=ml[2]}
+      else{out.avvisi.push('Numero o lettera dello strato non capiti in: “'+p.trim().slice(0,30)+'”');return}}
+    let cm=null,descr='';
     const dm=r.match(/\bdescrizione\b\s*[:,]?\s*(.*)$/);if(dm){descr=dm[1];r=r.slice(0,dm.index)}
-    const mc=r.match(/(\d+(?:\.\d+)?)\s*metr[oi]\s*e\s*(\d+)/);
-    if(mc)cm=parseFloat(mc[1])*100+parseFloat(mc[2]);
-    else{const mm=r.match(/(\d+(?:\.\d+)?)\s*(centimetri|centimetro|cm|metri|metro|mt|m)?\b/);if(mm){const v=parseFloat(mm[1]),u=mm[2]||'';cm=/^m|^mt/.test(u)?v*100:(!u&&v<5&&mm[1].includes('.')?v*100:v)}}
-    if(cm==null)out.avvisi.push('Manca lo spessore della US '+us);
-    descr=descr.replace(/\s+/g,' ').replace(/[\s,;.\-–]+$/,'').trim();if(descr)descr=descr[0].toUpperCase()+descr.slice(1);
-    out.strati.push({us:us.toUpperCase(),cm:cm==null?'':String(Math.round(cm*10)/10),descr})});
+    const mc=r.match(/(\d+(?:\.\d+)?)\s*metr[oi]\s*e\s*(\d+)\s*(?:centimetri|centimetro|cm)?/);let mi=null;
+    if(mc){cm=parseFloat(mc[1])*100+parseFloat(mc[2]);mi=mc}
+    else{const mm=r.match(/(\d+(?:\.\d+)?)\s*(centimetri|centimetro|cm|metri|metro|mt|m)?\b/);if(mm){const v=parseFloat(mm[1]),u=mm[2]||'';cm=/^m|^mt/.test(u)?v*100:(!u&&v<5&&mm[1].includes('.')?v*100:v);mi=mm}}
+    /* senza la parola «descrizione»: quello che si dice prima e dopo la misura è la descrizione */
+    if(!dm){const resto=mi?r.slice(0,mi.index)+' '+r.slice(mi.index+mi[0].length):r;
+      const FILL='(?:altezza|alta|alto|spessore|spesso|spessa|potenza|potente|di|da|per|circa|centimetri|centimetro|cm|ed|e|con uno|con una)';
+      const pre=(mi?r.slice(0,mi.index):r).replace(new RegExp('^(?:[\\s,.;:\\-–]*\\b'+FILL+'\\b)+'),'').replace(new RegExp('(?:\\b'+FILL+'\\b[\\s,.;:\\-–]*)+$'),'');
+      const post=mi?r.slice(mi.index+mi[0].length).replace(new RegExp('^(?:[\\s,.;:\\-–]*\\b'+FILL+'\\b)+'),''):'';
+      descr=[pre,post].map(x=>x.replace(/^[\s,.;:\-–]+|[\s,.;:\-–]+$/g,'')).filter(Boolean).join(', ')}
+    if(cm==null)out.avvisi.push('Manca lo spessore '+(us?'della US '+us:'dello strato '+pv));
+    descr=descr.replace(/\s+/g,' ').replace(/[\s,;.\-–]+$/,'').replace(/^[\s,;.\-–]+/,'').trim();
+    if(descr.replace(/[^a-zàèéìòù]/g,'').length<3)descr='';
+    if(descr)descr=descr[0].toUpperCase()+descr.slice(1);
+    const o={us,cm:cm==null?'':String(Math.round(cm*10)/10),descr};if(pv)o.pv=pv;out.strati.push(o)});
   return out;
 }
 function dettPreview(r){
-  const a=[];if(r.tipo)a.push(`<span class="k">${esc(r.tipo+' '+r.trincea+(r.sezione?' · Sez. '+r.sezione:''))}</span>`);
-  let tt=0;r.strati.forEach(s=>{tt+=num(s.cm);a.push(`<span class="${s.cm===''?'bad':''}">${esc('US '+s.us+' · '+(s.cm===''?'?':s.cm+' cm')+(s.descr?' · '+s.descr:''))}</span>`)});
+  const a=[];if(r.tipo)a.push(`<span class="k">${esc(r.tipo+' '+r.trincea+(r.sezione?' · Sez. '+r.sezione:'')+(r.pozzetto?' · pozzetto '+r.pozzetto:''))}</span>`);
+  let tt=0;r.strati.forEach(s=>{tt+=num(s.cm);a.push(`<span class="${s.cm===''?'bad':''}">${esc((s.pv?'Strato '+s.pv+' (da attribuire)':'US '+s.us)+' · '+(s.cm===''?'?':s.cm+' cm')+(s.descr?' · '+s.descr:''))}</span>`)});
   if(r.strati.length)a.push(`<span class="k">Totale ${(tt/100).toFixed(2)} m</span>`);
   r.avvisi.forEach(x=>a.push(`<span class="bad">${esc(x)}</span>`));return a.join('');
 }
@@ -663,6 +694,15 @@ function renderLogin(){
 }
 
 /* ---------- trincee */
+function pvPanel(sc){const ls=pvLettere(sc.id);if(!ls.length)return'';const nx=nextUsNum(sc.id);
+  return `<p class="note solo-campo">Strati con la lettera ancora da attribuire: <b>${esc(ls.join(', '))}</b>. Il numero di US lo dai con calma dalla versione completa (PC, notebook, iPad).</p>
+  <section class="panel solo-completa" style="border-color:var(--warn)"><h3>Strati da attribuire (${ls.length})</h3>
+    <p class="note">Dai a ogni lettera il numero di US: una US già esistente (anche di mesi fa) o una nuova. Il numero va in tutte le sezioni dove compare la lettera; se la US è nuova si crea la scheda con la descrizione dettata.</p>
+    <datalist id="dlUsPv">${usOf(sc.id).map(u=>`<option value="${esc(u.numero)}">${esc(u.breve||u.definizione||'')}</option>`).join('')}</datalist>
+    ${ls.map(L=>{const w=pvStrati(sc.id,L),d=pvDescr(sc.id,L);return `<div class="derived"><b>Strato ${esc(L)}</b> ${d?'· '+esc(d):'<span class="muted">· senza descrizione</span>'}
+      <div class="small muted">${w.map(o=>esc(trShort(S.docs['trincee/'+o.s.trincea])+(o.s.numero?' sez. '+o.s.numero:'')+(o.s.pozzetto?' pozz. '+o.s.pozzetto:'')+(o.x.cm?' ('+o.x.cm+' cm)':''))).join('; ')}</div>
+      <div class="row"><input class="pvN" data-l="${esc(L)}" list="dlUsPv" placeholder="US n." autocapitalize="characters" style="width:110px"><button class="sm primary" data-act="pvAttr" data-l="${esc(L)}">Attribuisci</button><button class="sm" data-act="pvAttr" data-l="${esc(L)}" data-n="${esc(nx)}">Nuova US ${esc(nx)}</button></div></div>`}).join('')}
+  </section>`}
 function renderTrincee(){
   const sc=curScavo(),trs=trinceeOf(sc.id);
   $('#main').innerHTML=`<div class="stack">
@@ -672,33 +712,36 @@ function renderTrincee(){
       <textarea id="dett" rows="3" placeholder="Trincea 4 sezione 1, US 1 altezza 70 centimetri, US 2 altezza 30 centimetri…"></textarea>
       <div class="dprev" id="dettPrev"></div>
       <div class="row"><button class="primary" id="dettGo" disabled>Crea la sezione</button><span class="msg" id="dettMsg"></span></div>
+      <p class="note solo-campo">Con un nome e il pozzetto: «Trincea fogne bianche sezione 1 pozzetto 3». Senza numero di US: «strato A 40 centimetri limo bruno con carboni».</p>
+      <p class="note solo-completa">Anche con un nome e il pozzetto: «Trincea fogne bianche sezione 1 pozzetto 3, …». Se non sai ancora il numero di US usa una lettera: «strato A 40 centimetri limo sabbioso bruno compatto con carboni». Spessore e altezza vanno bene tutti e due; quello che dici prima o dopo la misura è la descrizione. Ridicendo «strato A» senza descrizione vale quella già dettata; «US 1» prende la descrizione della scheda US 1.</p>
     </section>
+    ${pvPanel(sc)}
     ${fotoPanel(sc)}
     <div class="row"><h2>Trincee e sondaggi</h2><span class="spacer"></span>
       <select id="ntTipo" style="width:auto"><option>TRINCEA</option><option>SONDAGGIO</option><option>SAGGIO</option></select>
-      <input id="ntNum" placeholder="n." inputmode="numeric" style="width:90px">
+      <input id="ntNum" placeholder="n. o nome (es. fogne bianche)" style="width:220px">
       <button data-act="nuovaTrincea">+ Aggiungi</button></div>
     ${trs.length>8?`<input id="trQ" type="search" inputmode="numeric" placeholder="Vai alla trincea n." style="max-width:260px">`:''}
     ${trs.length?`<div class="trs">${trs.map(t=>{const sz=sezioniOf(t.id);return `<article class="tr" data-trn="${esc(normNum(t.numero))}">
       <div class="tr-h"><span class="bar3" aria-hidden="true"></span><b>${esc(trLabel(t))}</b><span class="spacer"></span><span class="muted small">${sz.length} sezion${sz.length===1?'e':'i'}</span></div>
-      ${sz.map(s=>`<button class="sz" data-act="apriSez" data-id="${esc(s.id)}"><span class="n">Sez. ${esc(s.numero||'–')}</span><span class="seq">US ${esc((s.strati||[]).map(x=>x.us).join(' · ')||'—')}</span><span class="tot">${sezTot(s).toFixed(2)} m</span></button>`).join('')}
+      ${sz.map(s=>`<button class="sz" data-act="apriSez" data-id="${esc(s.id)}"><span class="n">Sez. ${esc(s.numero||'–')}</span><span class="seq">${s.pozzetto?'pozz. '+esc(s.pozzetto)+' · ':''}US ${esc((s.strati||[]).map(x=>normNum(x.us)||(x.pv?'«'+x.pv+'»':'')).join(' · ')||'—')}</span><span class="tot">${sezTot(s).toFixed(2)} m</span></button>`).join('')}
       <div class="tr-f"><button class="sm" data-act="nuovaSez" data-id="${esc(t.id)}">+ Sezione</button>${sz.length?'':`<button class="sm danger" data-act="delTrincea" data-id="${esc(t.id)}">Elimina</button>`}</div></article>`}).join('')}</div>`
     :`<div class="empty"><p>Nessuna trincea in questo scavo. Aggiungila qui sopra oppure detta direttamente la prima sezione: la trincea viene creata da sola.</p></div>`}
   </div>`;
   const tq=$('#trQ');if(tq)tq.oninput=()=>{const q=normNum(tq.value);$$('article.tr').forEach(a=>a.hidden=!!q&&a.dataset.trn!==q)};
   const fi=$('#fotoIn');$('#fotoGo').onclick=()=>fi.click();fi.onchange=async()=>{const f=fi.files[0];fi.value='';if(!f)return;try{await aggiungiFoto(f)}catch(e){toast(e.message)}};
-  const d=$('#dett');d.oninput=()=>{const r=interpretaDettato(d.value);$('#dettPrev').innerHTML=dettPreview(r)+(r.strati.length?ctrlHtml(controlli(sc.id,{tipo:r.tipo,trincea:r.trincea,sezione:r.sezione,strati:r.strati})):'');$('#dettGo').disabled=!r.strati.length};
+  const d=$('#dett');d.onkeyup=d.onchange=d.onblur=d.onfocus=()=>d.oninput();d.oninput=()=>{const r=interpretaDettato(d.value);$('#dettPrev').innerHTML=dettPreview(r)+(r.strati.length?ctrlHtml(controlli(sc.id,{tipo:r.tipo,trincea:r.trincea,sezione:r.sezione,strati:r.strati})):'');$('#dettGo').disabled=!r.strati.length};
   $('#dettGo').onclick=()=>{const r=interpretaDettato(d.value);if(!r.strati.length)return;
-    if(!r.trincea){const m=$('#dettMsg');m.textContent='Di’ anche il numero della trincea, per esempio «Trincea 4 sezione 1, …».';m.className='msg err';return}
+    if(!r.trincea){const m=$('#dettMsg');m.textContent='Di’ anche il numero o il nome della trincea, per esempio «Trincea 4 sezione 1, …» o «Trincea fogne bianche sezione 1, …».';m.className='msg err';return}
     let t=trinceeOf(sc.id).find(x=>x.tipo===r.tipo&&normNum(x.numero)===normNum(r.trincea));
     if(!t){const id=uid('t');put('trincee/'+id,{scavo:sc.id,tipo:r.tipo,numero:r.trincea});t={id}}
     const libera=r.sezione&&!sezioniOf(t.id).some(x=>normNum(x.numero)===normNum(r.sezione))?r.sezione:'';
     if(r.sezione&&!libera)toast(`La sezione ${r.sezione} esisteva già: creata con il primo numero libero.`,5000);
-    const s=newSezione(t.id,libera,r.strati,r.avvisi);openSez(s.id)};
+    const s=newSezione(t.id,libera,r.strati,r.avvisi,r.pozzetto);openSez(s.id)};
 }
-function newSezione(trId,numero,strati,dubbi){
+function newSezione(trId,numero,strati,dubbi,pozzetto){
   const t=S.docs['trincee/'+trId],ex=sezioniOf(trId);const n=numero||String((Math.max(0,...ex.map(s=>parseInt(s.numero,10)||0)))+1);
-  const id=uid('s');const s={scavo:t.scavo,trincea:trId,numero:n,strati:strati?takeStrati(t.scavo,strati):[{us:'',cm:''}],dubbi:dubbi||[]};
+  const id=uid('s');const s={scavo:t.scavo,trincea:trId,numero:n,pozzetto:pozzetto||'',creata:Date.now(),strati:strati?takeStrati(t.scavo,strati):[{us:'',cm:''}],dubbi:dubbi||[]};
   put('sezioni/'+id,s);syncRels(t.scavo);return{...s,id};
 }
 function openSez(id){S.view='sezione';S.openSez=id;S.tab='trincee';render();scrollTo(0,0)}
@@ -716,14 +759,16 @@ function renderSezione(){
       <div class="stack">
         <section class="panel">
           <div class="grid12">
-            <label class="f c8"><span>Trincea / sondaggio</span><select id="sTr">${trs.map(t=>`<option value="${esc(t.id)}" ${t.id===s.trincea?'selected':''}>${esc(trLabel(t))}</option>`).join('')}</select></label>
-            <label class="f c4"><span>Sezione n.</span><input id="sNum" value="${esc(s.numero||'')}" inputmode="numeric"></label>
+            <label class="f c6"><span>Trincea / sondaggio</span><select id="sTr">${trs.map(t=>`<option value="${esc(t.id)}" ${t.id===s.trincea?'selected':''}>${esc(trLabel(t))}</option>`).join('')}</select></label>
+            <label class="f c3"><span>Sezione n.</span><input id="sNum" value="${esc(s.numero||'')}" inputmode="numeric"></label>
+            <label class="f c3"><span>Pozzetto <small>(se c'è)</small></span><input id="sPoz" value="${esc(s.pozzetto||'')}" autocapitalize="characters"></label>
           </div>
           <div class="shdr"><span></span><span>US</span><span>Spess. cm</span><span>Descrizione della US (si scrive una volta sola)</span><span></span></div>
           <div class="strati" id="strati"></div>
           <datalist id="dlUs"></datalist>
           <div class="row"><button class="sm" id="addStrato">+ Strato</button><span class="spacer"></span><span class="mono small">Profondità totale <b id="tot">${sezTot(s).toFixed(2)}</b> m</span></div>
-          <label class="f"><span>Aggiungi dettando <small>(gli strati vanno in fondo)</small></span><textarea id="dettA" rows="2" placeholder="US 6 altezza 20 centimetri…"></textarea></label>
+          <label class="f"><span>Aggiungi dettando <small>(gli strati vanno in fondo)</small></span><textarea id="dettA" rows="2" placeholder="US 6 altezza 20 centimetri… oppure strato A 20 centimetri limo bruno…"></textarea></label>
+          ${s.strati.some(x=>x.pv&&!normNum(x.us))?'<p class="note">Gli strati con la lettera (sfondo giallo) sono provvisori: scrivi o scegli nel campo il numero di US e vale per tutte le sezioni con quella lettera. Lo trovi anche in «Strati da attribuire» nella pagina Trincee.</p>':''}
           <div class="dprev" id="dettAPrev"></div>
           <div><button class="sm" id="dettAGo" disabled>Aggiungi gli strati dettati</button></div>
         </section>
@@ -749,17 +794,26 @@ function renderSezione(){
   function rows(){const box=$('#strati');box.innerHTML='';
     s.strati.forEach((x,i)=>{const r=document.createElement('div');r.className='strato';
       r.innerHTML=`<div class="mv"><button aria-label="Sposta su" ${i?'':'disabled'}>▲</button><button aria-label="Sposta giù" ${i<s.strati.length-1?'':'disabled'}>▼</button></div>
-        <div class="uscell"><input placeholder="US" value="${esc(x.us)}" id="sus${i}" list="dlUs" autocapitalize="characters"><button class="pk" aria-label="Scegli la US dall'elenco" aria-expanded="false">▾</button></div>
+        <div class="uscell"><input placeholder="US" value="${esc(normNum(x.us)?x.us:(x.pv||''))}" id="sus${i}" list="dlUs" autocapitalize="characters" ${x.pv&&!normNum(x.us)?'style="background:#fff4d6" title="Strato provvisorio: scrivi o scegli il numero di US"':''}><button class="pk" aria-label="Scegli la US dall'elenco" aria-expanded="false">▾</button></div>
         <input class="num" placeholder="cm" inputmode="decimal" value="${esc(x.cm)}" id="scm${i}">
-        <input class="d" placeholder="${x.us?'Descrizione della US '+esc(x.us):'Descrizione della US'}" value="${esc(usBreve(sc.id,x.us)||x.descr||'')}" id="sde${i}"><button class="x" aria-label="Elimina strato">✕</button>`;
+        <input class="d" placeholder="${x.pv&&!normNum(x.us)?'Descrizione dello strato '+esc(x.pv):x.us?'Descrizione della US '+esc(x.us):'Descrizione della US'}" value="${esc(x.pv&&!normNum(x.us)?(x.descr||pvDescr(sc.id,x.pv)):(usBreve(sc.id,x.us)||x.descr||''))}" id="sde${i}"><button class="x" aria-label="Elimina strato">✕</button>`;
       const pick=document.createElement('div');pick.className='usPick';pick.hidden=true;
       const [up,dn]=r.querySelectorAll('.mv button'),[us,cm,de]=r.querySelectorAll('input'),pk=r.querySelector('.pk');
       up.onclick=()=>{[s.strati[i-1],s.strati[i]]=[s.strati[i],s.strati[i-1]];save(true)};
       dn.onclick=()=>{[s.strati[i+1],s.strati[i]]=[s.strati[i],s.strati[i+1]];save(true)};
-      us.oninput=()=>{x.us=us.value.trim().toUpperCase();save(false)};
-      us.onchange=()=>{x.us=normNum(us.value);save(true)};
+      const isPv=()=>x.pv&&!normNum(x.us);
+      /* una lettera = strato provvisorio; un numero dato a uno strato provvisorio vale in tutte le sezioni dove compare la lettera */
+      const dalla=v=>{if(isPv()&&v&&v!==x.pv&&!/^[A-Z]$/.test(v)){clearTimeout(sezSaveT);const {id,...d}=s;put('sezioni/'+id,d);toast(attribuisci(sc.id,x.pv,v),6000);render();return true}return false};
+      us.oninput=()=>{if(isPv()||/^[A-Z]$/.test(normNum(us.value)))return;x.us=us.value.trim().toUpperCase();save(false)};
+      us.onchange=()=>{const v=normNum(us.value);if(dalla(v))return;
+        if(/^[A-Z]$/.test(v)&&!findUs(sc.id,v)){x.us='';x.pv=v;save(true);return}
+        if(!v&&isPv()){us.value=x.pv;return}x.us=v;if(v)delete x.pv;save(true)};
       cm.oninput=()=>{x.cm=cm.value.trim();save(false)};
-      de.oninput=()=>{const n=normNum(x.us);if(!n){de.value='';return toast('Scrivi o scegli prima il numero della US.')}
+      de.oninput=()=>{if(isPv()){const L=x.pv;s.strati.forEach(y=>{if(y.pv===L&&!normNum(y.us))delete y.descr});x.descr=de.value;
+          /* la stessa lettera nelle altre sezioni prende la nuova descrizione */
+          sezioniScavo(sc.id).forEach(o=>{if(o.id===s.id)return;if((o.strati||[]).some(y=>y.pv===L&&y.descr&&!normNum(y.us))){const {id,...dd}=o;dd.strati=dd.strati.map(y=>y.pv===L&&!normNum(y.us)?{us:'',pv:L,cm:y.cm}:y);put('sezioni/'+id,dd)}});
+          save(false);return}
+        const n=normNum(x.us);if(!n){de.value='';return toast('Scrivi o scegli prima il numero della US.')}
         const u=findUs(sc.id,n);if(u){u.breve=de.value;delete x.descr;saveUs(u)}else{x.descr=de.value;save(false)}links()};
       pk.onclick=()=>{const open=pick.hidden;$$('.usPick').forEach(p=>p.hidden=true);$$('.pk').forEach(b=>b.setAttribute('aria-expanded','false'));
         if(!open)return;pick.hidden=false;pk.setAttribute('aria-expanded','true');
@@ -771,7 +825,7 @@ function renderSezione(){
           ${multi.length?`<span class="note" style="flex-basis:100%">Comuni a più trincee</span>${btns(multi)}`:''}</div>
           <button class="sm primary" data-n="${esc(nx)}">+ Nuova US n. ${esc(nx)}</button>`;
         const pl=pick.querySelector('.pl'),pq=pick.querySelector('.pq'),base=pl.innerHTML;
-        const bind=()=>pick.querySelectorAll('button[data-n]').forEach(b=>b.onclick=()=>{x.us=b.dataset.n;save(true);const d=$('#sde'+i);if(d&&!d.value)d.focus()});
+        const bind=()=>pick.querySelectorAll('button[data-n]').forEach(b=>b.onclick=()=>{if(dalla(normNum(b.dataset.n)))return;x.us=b.dataset.n;delete x.pv;save(true);const d=$('#sde'+i);if(d&&!d.value)d.focus()});
         pq.oninput=()=>{const q=pq.value.trim().toLowerCase();if(!q){pl.innerHTML=base;bind();return}
           const hit=all.filter(u=>normNum(u.numero).toLowerCase()===q||normNum(u.numero).toLowerCase().startsWith(q)||String(u.breve||u.definizione||'').toLowerCase().includes(q)).slice(0,40);
           pl.innerHTML=hit.length?btns(hit):'<span class="note">Nessuna US trovata: usa «Nuova US».</span>';bind()};
@@ -793,8 +847,9 @@ function renderSezione(){
   rows();links();previewSez(s);
   $('#sTr').onchange=e=>{s.trincea=e.target.value;$('#sTitle').textContent=sezTitle(s);save(false)};
   $('#sNum').oninput=e=>{s.numero=e.target.value.trim();$('#sTitle').textContent=sezTitle(s);save(false)};
+  $('#sPoz').oninput=e=>{s.pozzetto=e.target.value.trim().toUpperCase();$('#sTitle').textContent=sezTitle(s);save(false)};
   $('#addStrato').onclick=()=>{s.strati.push({us:'',cm:''});save(true);const e=$('#sus'+(s.strati.length-1));if(e)e.focus()};
-  const da=$('#dettA');da.oninput=()=>{const r=interpretaDettato(da.value);$('#dettAPrev').innerHTML=dettPreview(r);$('#dettAGo').disabled=!r.strati.length};
+  const da=$('#dettA');da.onkeyup=da.onchange=da.onblur=()=>da.oninput();da.oninput=()=>{const r=interpretaDettato(da.value);$('#dettAPrev').innerHTML=dettPreview(r);$('#dettAGo').disabled=!r.strati.length};
   $('#dettAGo').onclick=()=>{const r=interpretaDettato(da.value);if(!r.strati.length)return;s.strati=s.strati.filter(x=>x.us||x.cm).concat(takeStrati(sc.id,r.strati));
     if(r.avvisi.length)s.dubbi=[...(s.dubbi||[]),...r.avvisi];da.value='';$('#dettAPrev').innerHTML='';$('#dettAGo').disabled=true;save(true)};
   const ok=$('#dubOk');if(ok)ok.onclick=()=>{s.dubbi=[];const {id,...d}=s;put('sezioni/'+id,d);render()};
@@ -882,7 +937,8 @@ function renderScheda(){
     <section class="panel lead">
       <h3>Descrizione rapida</h3>
       <p class="note">Tocca il campo e detta con il microfono della tastiera, come sul quaderno: «strato a matrice limoso-argillosa di colore bruno, compatto, con carboni e frammenti di laterizi; copre 5, coperto da 1; probabile arativo». L'app estrae le voci della scheda e te le mostra prima di inserirle.</p>
-      <textarea id="quick" rows="3"></textarea>
+      ${r.descDettata?`<p class="note"><b>Descrizione dettata in trincea</b>, già qui sotto: tocca «Estrai le voci» per portarla nelle caselle (componenti, colore, consistenza, inclusi…) e verificala.</p>`:''}
+      <textarea id="quick" rows="3">${esc(r.descDettata||'')}</textarea>
       <div class="row"><button id="quickGo">Estrai le voci</button><span class="msg" id="quickMsg"></span></div>
       <div id="quickRev"></div>
     </section>
@@ -953,7 +1009,7 @@ function renderScheda(){
     $('#qNo').onclick=()=>{$('#quickRev').innerHTML='';m.textContent=''};
     $('#qOk').onclick=()=>{const done=[];rows.forEach((w,i)=>{if(!$(`[data-q="${i}"]`).checked)return;const v=$(`[data-qv="${i}"]`).value.trim();if(!v)return;
         if(w.k.startsWith('rel:')){const rk=w.k.slice(4);setRel(r,rk,[...((r.rel&&r.rel[rk])||[]),...parseNums(v)])}else{r[w.k]=v;if(w.k==='descrizione')r.descAuto=false}done.push(w.lab.toLowerCase())});
-      if(r.descAuto!==false&&!done.includes('descrizione'))r.descrizione=composeDesc({...r,tipo:'US'});saveUs(r);render();const mm=$('#quickMsg');if(mm)mm.textContent=done.length?'Inserito: '+done.join(' · '):'Nessuna voce inserita.'};
+      if(r.descAuto!==false&&!done.includes('descrizione'))r.descrizione=composeDesc({...r,tipo:'US'});if(done.length)delete r.descDettata;saveUs(r);render();const mm=$('#quickMsg');if(mm)mm.textContent=done.length?'Inserito: '+done.join(' · '):'Nessuna voce inserita.'};
   };
   $('#compose').onclick=()=>{r.descAuto=true;aggiornaDesc();if(!r.descrizione)toast('Compila definizione, componenti, colore o consistenza: la descrizione si forma da sola.');descStato();save()};
   descStato();
@@ -972,6 +1028,7 @@ function renderEsporta(){
   $('#main').innerHTML=`<div class="stack"><div class="row"><h2>Esporta</h2><span class="spacer"></span>
     <select id="eTr" style="width:auto"><option value="">Tutto lo scavo</option>${trs.map(t=>`<option value="${esc(t.id)}" ${eTr===t.id?'selected':''}>Solo ${esc(trLabel(t))}</option>`).join('')}</select></div>
     ${fsPanel()}
+    ${pvLettere(sc.id).length?`<div class="panel" style="border-color:var(--warn)"><b>Ci sono strati ancora da attribuire: ${esc(pvLettere(sc.id).join(', '))}.</b> <span class="note">Nelle sezioni compaiono con la lettera e non hanno la scheda US. Attribuiscili nella pagina Trincee prima di esportare.</span></div>`:''}
     <div class="two">
     <section class="panel"><h3>Sezioni (${sz.length})</h3>
       <div class="row"><div class="seg" id="fmt">${['png','jpg','pdf'].map(f=>`<button data-f="${f}" aria-pressed="${S.fmt===f}">${f.toUpperCase()}</button>`).join('')}</div></div>
@@ -1052,7 +1109,7 @@ function doLogout(){api('logout').catch(()=>{});API={url:API.url};ls.set('ts-api
 function controlli(sc,b){
   const out=[],add=(sev,t)=>out.push({sev,t});
   const tipo=(b.tipo||'TRINCEA').toUpperCase(),trN=normNum(b.trincea);
-  if(!trN)add('err','Manca il numero della trincea.');
+  if(!trN)add('err','Manca il numero o il nome della trincea.');
   const tr=trN&&trinceeOf(sc).find(t=>(t.tipo||'TRINCEA')===tipo&&normNum(t.numero)===trN);
   if(trN&&!tr)add('info',`${tipo} ${trN} non esiste ancora: verrà creata.`);
   if(tr&&b.sezione&&sezioniOf(tr.id).some(s=>normNum(s.numero)===normNum(b.sezione)))add('warn',`La sezione ${b.sezione} della ${tipo} ${trN} esiste già: la nuova avrà il primo numero libero.`);
@@ -1060,11 +1117,16 @@ function controlli(sc,b){
   const st=b.strati||[];if(!st.length)add('err','Nessuno strato.');
   const seen={};let tot=0;
   st.forEach((x,i)=>{const n=normNum(x.us),cm=num(x.cm);tot+=cm;
-    if(!n)add('err',`Strato ${i+1}: manca il numero di US.`);
-    if(String(x.cm).trim()===''||cm<=0)add('err',`US ${n||'?'}: manca lo spessore.`);
-    else if(cm>300)add('warn',`US ${n}: spessore di ${cm} cm, insolito.`);
-    else if(cm<2)add('warn',`US ${n}: spessore di ${cm} cm, molto sottile.`);
-    if(n&&seen[n])add('warn',`US ${n} compare due volte nella stessa sezione.`);seen[n]=1;
+    if(!n&&x.pv){const d=pvDescr(sc,x.pv);
+      if(x.descr&&d&&d.toLowerCase()!==x.descr.toLowerCase())add('warn',`Lo strato ${x.pv} è già descritto come «${d}»; qui «${x.descr}». Se è un altro strato usa un'altra lettera.`);
+      else if(!x.descr&&d)add('info',`Strato ${x.pv}: vale la descrizione già dettata, «${d}».`);
+      else add('info',`Strato ${x.pv}: provvisorio, il numero di US lo attribuisci dopo.`)}
+    else if(!n)add('err',`Strato ${i+1}: manca il numero di US.`);
+    const nm=n?'US '+n:x.pv?'Strato '+x.pv:'US ?';
+    if(String(x.cm).trim()===''||cm<=0)add('err',`${nm}: manca lo spessore.`);
+    else if(cm>300)add('warn',`${nm}: spessore di ${cm} cm, insolito.`);
+    else if(cm<2)add('warn',`${nm}: spessore di ${cm} cm, molto sottile.`);
+    if(n&&seen[n])add('warn',`US ${n} compare due volte nella stessa sezione.`);if(n)seen[n]=1;
     const u=n&&findUs(sc,n);
     if(u&&x.descr&&u.breve&&u.breve.trim().toLowerCase()!==String(x.descr).trim().toLowerCase())add('warn',`US ${n} è già descritta come «${u.breve}»; qui risulta «${x.descr}». Resta la descrizione già registrata.`);
     if(n&&tr){const altrove=usInSezioni(sc,n).filter(w=>w.sez.trincea!==tr.id).map(w=>trShort(w.tr));if(altrove.length)add('info',`US ${n} compare già in ${[...new Set(altrove)].join(', ')}.`)}
@@ -1196,6 +1258,9 @@ const ACT={
   backUs(){S.view=null;S.tab='us';render()},
   apriUs(d){openUs(d.id)},
   creaSchede(){const sc=curScavo(),m=usSenzaScheda(sc.id);creaSchede(sc.id,m);toast(m.length===1?`Creata la scheda della US ${m[0]}.`:`Create ${m.length} schede US.`);render()},
+  pvAttr(d){const sc=curScavo(),n=d.n||(($$('.pvN').find(i=>i.dataset.l===d.l)||{}).value||'');if(!normNum(n))return toast('Scrivi o scegli il numero di US per lo strato '+d.l+'.');
+    if(/^[A-Z]$/.test(normNum(n))&&!findUs(sc.id,n))return toast('Serve un numero di US, non una lettera.');
+    const m=attribuisci(sc.id,d.l,n);render();toast(m,6000)},
   apriUsNum(d){const sc=curScavo();const u=ensureUs(sc.id,d.n);openUs(u.id)},
   vediFoto(d){vediFoto(d.id)},
   verificaFoto(d){S.view='verifica';S.openFoto=d.id;S.tab='trincee';render();scrollTo(0,0)},
