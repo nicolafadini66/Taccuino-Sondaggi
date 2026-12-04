@@ -17,7 +17,7 @@ window.MODO_CAMPO=(m==='campo');if(window.MODO_CAMPO)document.documentElement.cl
 <meta name="theme-color" content="#1F3A8A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=Jost:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<script>window.TS_VER="3.1";window.TS_BUILD="04/12/2026 16:30";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
+<script>window.TS_VER="3.2";window.TS_BUILD="04/12/2026 17:00";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
 <style>
 /* Layout: blocco note da trincea — testata blu cobalto con scavo e stato, quattro schede (Trincee, US, Esporta, Scavo), contenuti a pannelli; una colonna sul telefono, due sul tablet orizzontale */
 :root{
@@ -177,7 +177,8 @@ table.us{border-collapse:collapse;width:100%;min-width:720px;font-size:15px}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 #ver{position:fixed;right:8px;bottom:calc(4px + env(safe-area-inset-bottom,0px));font-size:10px;opacity:.45;pointer-events:none}
 button.mx-btn{font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;padding:6px 12px;border-radius:99px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.14);color:#fff;display:inline-flex;align-items:center;gap:7px;cursor:pointer}button.mx-btn svg{width:15px;height:15px}button.mx-btn[hidden]{display:none}button.mx-btn.mx-btn-l{border-color:var(--line);background:var(--surface);color:var(--accent)}
-html.campo nav.tabs button[data-tab=esporta],html.campo nav.tabs button[data-tab=scavo],html.campo #btnMatrix,html.campo #usMx{display:none!important}html.campo .solo-completa{display:none!important}html:not(.campo) .solo-campo{display:none!important}#toCompleta::before,#campoEsci::before{display:none}#toCompleta,#campoEsci{text-decoration:none;cursor:pointer}.campo-tag{font-size:11px;font-weight:800;letter-spacing:.08em;padding:2px 7px;border-radius:5px;margin-left:8px;vertical-align:middle}.campo-tag{background:#fff;color:var(--head)}
+html.campo nav.tabs button[data-tab=esporta],html.campo nav.tabs button[data-tab=report],html.campo nav.tabs button[data-tab=scavo],html.campo #btnMatrix,html.campo #usMx{display:none!important}html.campo .solo-completa{display:none!important}html:not(.campo) .solo-campo{display:none!important}#toCompleta::before,#campoEsci::before{display:none}#toCompleta,#campoEsci{text-decoration:none;cursor:pointer}.campo-tag{font-size:11px;font-weight:800;letter-spacing:.08em;padding:2px 7px;border-radius:5px;margin-left:8px;vertical-align:middle}.campo-tag{background:#fff;color:var(--head)}
+.rpt{font-family:'Century Gothic',CenturyGothic,AppleGothic,sans-serif;background:#fff;color:#111;border:1px solid var(--line);border-radius:10px;padding:24px 28px;margin:10px 14px 14px;font-size:14px;line-height:1.7;outline:none}.rpt:focus{border-color:var(--accent)}.rpt .rk{text-align:center;font-weight:700;color:#555;letter-spacing:.06em}.rpt h1{text-align:center;font-size:19px;margin:4px 0;color:#111}.rpt .rs{text-align:center;color:#444}.rpt h2{font-size:16px;margin:20px 0 8px;color:#111}.rpt h3{font-size:15px;margin:14px 0 6px;color:#111}.rpt .ri{font-weight:700;margin:10px 0 0}.rpt p{margin:0 0 8px;text-align:justify}.rpt .rn{color:#777;font-style:italic}.rpt .rg{text-align:right}.rpt .rg1{margin-top:24px}
 </style>
 </head>
 <body>
@@ -197,6 +198,7 @@ html.campo nav.tabs button[data-tab=esporta],html.campo nav.tabs button[data-tab
       <button role="tab" data-tab="trincee">Trincee<span class="count" id="cTr">0</span></button>
       <button role="tab" data-tab="us">US<span class="count" id="cUs">0</span></button>
       <button role="tab" data-tab="esporta">Esporta</button>
+      <button role="tab" data-tab="report">Report</button>
       <button role="tab" data-tab="scavo">Scavo</button>
     </nav>
   </div>
@@ -667,7 +669,7 @@ function render(){
   if(S.view==='sezione')return renderSezione();
   if(S.view==='scheda')return renderScheda();
   if(S.view==='verifica')return renderVerifica();
-  ({trincee:renderTrincee,us:renderUsList,esporta:renderEsporta,scavo:renderScavo}[S.tab]||renderTrincee)();
+  ({trincee:renderTrincee,us:renderUsList,esporta:renderEsporta,report:renderReport,scavo:renderScavo}[S.tab]||renderTrincee)();
   campoSoloNuovo();
 }
 /* aggiorna dopo una sincronizzazione senza disturbare chi sta scrivendo */
@@ -1072,6 +1074,218 @@ function renderEsporta(){
     let n=0;Object.entries(j.docs).forEach(([p,d])=>{if(p.startsWith('scavi/')&&!canEditScavo())return;put(p,d);n++});if(j.scavo)S.cur=j.scavo;say('mDat',`Ripristinati ${n} elementi.`);renderTabs()}catch(x){say('mDat',esc(x.message),true)}};
 }
 const safe=s=>String(s||'scavo').replace(/[–—]/g,'-').replace(/[\\/:*?"<>|]+/g,'-').slice(0,80);
+
+/* ---------- report di periodo (solo versione completa): bozza dalle trincee, dalle sezioni e dalle schede US; Word e PDF in Century Gothic 10, interlinea 18 pt */
+const isoDay=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const xe=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const fineFrase=s=>{s=String(s||'').trim().replace(/\s+/g,' ');return !s?'':/[.!?…]$/.test(s)?s:s+'.'};
+const sezDay=s=>s.creata?isoDay(new Date(s.creata)):'';
+const trNome=t=>{if(!t)return'';const tp=(t.tipo||'TRINCEA').toLowerCase(),n=String(t.numero||'?');return cap(tp)+' '+n};
+const REL_PROSA={copre:'copre',copertoda:'è coperta da',taglia:'taglia',tagliatoda:'è tagliata da',riempie:'riempie',riempitoda:'è riempita da',
+  siappoggia:'si appoggia a',gliappoggia:'le si appoggia',silega:'si lega a',uguale:'è uguale a'};
+const REL_ORD=['uguale','silega','copre','taglia','riempie','siappoggia','copertoda','tagliatoda','riempitoda','gliappoggia'];
+let RPT=null;
+function rptRange(p){const t=new Date(),f=new Date();
+  if(p==='7')f.setDate(f.getDate()-6);else if(p==='14')f.setDate(f.getDate()-13);else if(p==='30')f.setMonth(f.getMonth()-1);else return null;
+  return{from:isoDay(f),to:isoDay(t)}}
+function rptSave(){try{if(RPT)localStorage.setItem('ts_rpt_'+RPT.scavo,JSON.stringify(RPT))}catch(e){}}
+function rptState(){
+  if(RPT&&RPT.scavo===S.cur)return RPT;
+  let saved=null;try{saved=JSON.parse(localStorage.getItem('ts_rpt_'+S.cur)||'null')}catch(e){}
+  const sc=curScavo();
+  RPT=saved&&saved.scavo===S.cur?saved:{scavo:S.cur,preset:'7',...rptRange('7'),numero:String((+sc?.reportN||0)+1),ubicazione:sc?.ubicazione||'',titolo:'',cartella:'',blocks:null};
+  if(RPT.preset!=='custom'&&RPT.preset!=='all')Object.assign(RPT,rptRange(RPT.preset));
+  return RPT;
+}
+/* sezioni del periodo (data di creazione) e US del periodo: quelle che compaiono nelle sezioni e quelle con data di rilevamento nel periodo */
+function rptDati(){
+  const R=rptState(),sc=curScavo(),all=sezioniScavo(sc.id);let from=R.from,to=R.to;
+  if(R.preset==='all'){const ds=[...all.map(sezDay),...usOf(sc.id).map(u=>u.data||'')].filter(Boolean).sort();from=ds[0]||'';to=ds[ds.length-1]||''}
+  const inP=d=>R.preset==='all'||(d&&d>=from&&d<=to);
+  const sez=all.filter(s=>inP(sezDay(s)));
+  const nums=new Set();sez.forEach(s=>(s.strati||[]).forEach(x=>{const n=normNum(x.us);if(n)nums.add(n)}));
+  const us=usOf(sc.id).filter(u=>nums.has(normNum(u.numero))||inP(u.data));
+  const trIds=[...new Set(sez.map(s=>s.trincea))];
+  const trs=trinceeOf(sc.id).filter(t=>trIds.includes(t.id));
+  return{sc,sez,us,trs,o:{numero:R.numero,ubicazione:R.ubicazione,titolo:R.titolo,cartella:R.cartella||'',from,to,firma:String(sc?.respScientifico||me().nome||'').trim()}};
+}
+function strNome(sc,x){const n=normNum(x.us);if(!n)return x.pv?`strato ${x.pv} (ancora da attribuire)`:'strato senza numero';
+  const u=findUs(sc,n),d=String(u?.breve||u?.definizione||'').trim();return `US ${n}${d?' ('+d+')':''}`}
+function sezProsa(sc,s){
+  const st=(s.strati||[]).filter(x=>normNum(x.us)||x.pv||num(x.cm));if(!st.length)return'Sezione senza strati registrati.';
+  const parts=st.map(x=>strNome(sc,x)+(num(x.cm)?`, ${String(x.cm).replace('.',',')} cm`:''));
+  const tot=sezTot(s);
+  let p=`La sezione${s.pozzetto?` (pozzetto ${s.pozzetto})`:''} presenta, dall’alto verso il basso, la seguente sequenza: ${parts.join('; ')}.`;
+  if(tot)p+=` La profondità complessiva documentata è di ${tot.toFixed(2).replace('.',',')} m dal piano di partenza.`;
+  const pv=st.filter(x=>!normNum(x.us)&&x.descr);pv.forEach(x=>p+=` Lo strato ${x.pv} è descritto come: ${fineFrase(x.descr)}`);
+  return p;
+}
+function usProsa(sc,u){
+  const out=[],desc=String(u.descrizione||'').trim()||composeDesc({...u,tipo:'US'});
+  if(desc)out.push(fineFrase(cap(desc)));
+  const d=derivedOf(sc.id,u.numero);
+  if(d.saggio)out.push(`Compare in ${d.saggio.replace(/^Tr\. /,'trincee ').replace(/^Tutte le trincee$/,'tutte le trincee').replace(/^(Trincea|Trincee|Sondaggio|Sondaggi|Saggio|Saggi)\b/,m=>m.toLowerCase())}${d.misure?`, con ${d.misure}`:''}.`);
+  const lab=n=>'US '+n;
+  const rel=REL_ORD.filter(k=>(u.rel?.[k]||[]).length).map(k=>`${REL_PROSA[k]} ${joinIt([...u.rel[k]].sort(numSort).map(lab))}`);
+  if(rel.length)out.push(`Dal punto di vista stratigrafico ${joinIt(rel)}.`);
+  const ed=tk(u.elementiDatanti).filter(x=>!/^nessun/i.test(x));
+  if(ed.length&&u.datazione)out.push(`Gli elementi datanti (${joinIt(ed)}) ne suggeriscono la datazione (${String(u.datazione).trim()}).`);
+  else if(ed.length)out.push(`Tra gli elementi datanti si segnalano ${joinIt(ed)}.`);
+  else if(u.datazione)out.push(`Datazione proposta: ${String(u.datazione).trim()}.`);
+  if(u.osservazioni)out.push(fineFrase(cap(u.osservazioni)));
+  return out.join(' ');
+}
+function composeReport(D){
+  const {sc,sez,us,trs,o}=D,B=[],add=(t,x)=>{x=String(x??'').trim();if(x)B.push({t,text:x})};
+  add('kick',[String(sc.localita||'').toUpperCase(),sc.anno].filter(Boolean).join(' '));
+  add('h1',sc.cantiere||scavoName(sc));
+  if(o.ubicazione)add('sub','Ubicazione: '+o.ubicazione);
+  add('h1','REPORT '+(o.numero?String(o.numero).padStart(2,'0'):''));
+  add('sub',o.titolo||'Controllo archeologico in corso d’opera e sondaggi stratigrafici');
+  add('sub',o.from&&o.to?`Attività dal ${fmtDate(o.from)} al ${fmtDate(o.to)}`:'');
+  add('h2','1. Inquadramento dell’intervento');
+  let p=`${o.from&&o.to?`Nel periodo compreso tra il ${fmtDate(o.from)} e il ${fmtDate(o.to)}`:'Nel corso dell’intervento'} le attività di controllo archeologico${sc.cantiere?` nel cantiere «${sc.cantiere}»`:''}${sc.localita?' a '+sc.localita:''}`;
+  if(trs.length){const ts=trs.map(t=>(/^(SONDAGGIO|SAGGIO)$/.test(t.tipo||'')?'il ':'la ')+trNome(t));p+=` hanno interessato ${joinIt(ts)}, dove ${sez.length===1?'è stata documentata una sezione stratigrafica':`sono state documentate ${sez.length} sezioni stratigrafiche`}.`}
+  else p+=' non hanno prodotto nuove sezioni stratigrafiche.';
+  if(us.length){const n=us.map(u=>u.numero).sort(numSort);p+=` Sono state individuate e descritte ${us.length===1?'una unità stratigrafica':us.length+' unità stratigrafiche'} (US ${joinIt(n)}).`}
+  add('p',p);
+  const pv=sez.flatMap(s=>(s.strati||[]).filter(x=>!normNum(x.us)&&x.pv).map(x=>x.pv));
+  if(pv.length)add('note',`[Strati ancora da attribuire a una US: ${joinIt([...new Set(pv)])}.]`);
+  add('h2','2. Trincee e sezioni stratigrafiche');
+  if(!trs.length)add('p','Nessuna sezione registrata nel periodo selezionato.');
+  trs.forEach(t=>{add('h3',trLabel(t));
+    sez.filter(s=>s.trincea===t.id).sort((a,b)=>nat(a.numero,b.numero)).forEach(s=>{add('item',`Sezione ${s.numero||''}${s.pozzetto?' – pozzetto '+s.pozzetto:''}`);add('p',sezProsa(sc.id,s))})});
+  add('h2','3. Unità stratigrafiche');
+  if(!us.length)add('p','Nessuna scheda US nel periodo selezionato.');
+  us.forEach(u=>{const i=String(u.interpretazione||u.definizione||'').trim();add('item',`US ${u.numero}${i?' ('+cap(i)+')':''}`);add('p',usProsa(sc,u)||'Scheda in corso di compilazione.')});
+  add('h2','4. Valutazione e indicazioni operative');
+  add('note','[Da completare a cura del responsabile: presenza o assenza di depositi di interesse archeologico, quote raggiunte rispetto al progetto, indicazioni operative.]');
+  add('sign','Per Akanthos S.r.l.');add('sign',o.firma);
+  return B;
+}
+function claudePrompt(D){
+  const {sc,sez,us,trs,o}=D;
+  const sezT=trs.map(t=>trLabel(t)+'\n'+sez.filter(s=>s.trincea===t.id).sort((a,b)=>nat(a.numero,b.numero)).map(s=>`- Sezione ${s.numero||''}${s.pozzetto?' (pozzetto '+s.pozzetto+')':''}, creata il ${fmtDate(sezDay(s))}: `+(s.strati||[]).map(x=>(normNum(x.us)?'US '+normNum(x.us):'strato '+(x.pv||'?')+' da attribuire'+(x.descr?' ['+x.descr+']':''))+(num(x.cm)?' '+x.cm+' cm':'')).join(' / ')).join('\n')).join('\n\n');
+  const C=[['breve','Descrizione breve'],['definizione','Definizione'],['natura','Naturale/artificiale'],['geologici','Componenti inorganici'],['organici','Componenti organici'],['consistenza','Consistenza'],['colore','Colore'],['descrizione','Descrizione'],['interpretazione','Interpretazione'],['datazione','Datazione'],['elementiDatanti','Elementi datanti'],['osservazioni','Osservazioni'],['data','Data']];
+  const usT=us.map(u=>{const d=derivedOf(sc.id,u.numero),rows=[`US ${u.numero}`];C.forEach(([k,l])=>{const v=String(u[k]??'').trim();if(v)rows.push(`- ${l}: ${k==='data'?fmtDate(v):v}`)});
+    if(d.saggio)rows.push(`- Trincee: ${d.saggio}`);if(d.misure)rows.push(`- Spessori: ${d.misure}`);
+    REL_ORD.forEach(k=>{const v=u.rel?.[k]||[];if(v.length)rows.push(`- ${RELLAB[k]}: ${v.join(', ')}`)});return rows.join('\n')}).join('\n\n');
+  return `Sei un archeologo e scrivi per Akanthos S.r.l. Scrivi il REPORT ${o.numero||''} di avanzamento del controllo archeologico, in italiano, con linguaggio tecnico ma fluido e discorsivo, come nei miei report per la Soprintendenza e il committente.
+
+Cantiere: ${[sc.cantiere,sc.localita,sc.anno].filter(Boolean).join(' – ')}${o.ubicazione?`\nUbicazione: ${o.ubicazione}`:''}
+Periodo del report: dal ${fmtDate(o.from)} al ${fmtDate(o.to)}${o.titolo?`\nAttività: ${o.titolo}`:''}${o.cartella?`\nCartella degli elaborati grafici (sezioni, planimetrie, ortofoto, foto): ${o.cartella}`:''}
+
+Struttura (rispettala):
+1. Inquadramento dell’intervento: lavori in corso, trincee o sondaggi seguiti nel periodo, numero di sezioni e di US.
+2. Trincee e sezioni stratigrafiche: per ogni trincea (titolo ###) descrivi le sezioni, dall’alto verso il basso, con spessori e profondità raggiunta; le US che si ripetono in più sezioni descrivile una volta e richiamale.
+3. Unità stratigrafiche: per ogni US un titoletto "US 3 (interpretazione):" e un paragrafo con descrizione, spessori, trincee in cui compare, rapporti e interpretazione.
+4. Valutazione e indicazioni operative: lascia una riga tra parentesi quadre da completare se dai dati non emerge nulla.
+Chiudi con "Per Akanthos S.r.l." e "${o.firma||''}".
+
+Elaborati grafici: ${o.cartella?'prendi dalla cartella indicata sopra':'ti indicherò una cartella con'} sezioni, planimetrie, ortofoto e foto; inseriscili come figure numerate con didascalia nel punto in cui se ne parla (planimetrie e ortofoto su A3 orizzontale, foto con la lavagna ruotate in modo che la lavagna sia dritta). Prepara il report finito come documento Word, in Century Gothic 10 con interlinea 18 punti.
+
+Regole: usa solo i dati qui sotto e quelli degli elaborati, senza inventare datazioni, misure o confronti; dove un’interpretazione è incerta usa formule prudenti ("interpretabile come", "probabilmente"). Gli strati "da attribuire" non hanno ancora numero di US: segnalali come tali. Scrivi i titoli con # (titolo), ## (sezioni), ### (trincee) e i titoletti in **grassetto**, senza altre formattazioni.
+
+Sezioni del periodo:
+
+${sezT||'(nessuna sezione)'}
+
+Schede US:
+
+${usT||'(nessuna scheda)'}`;
+}
+function parseReportText(t){
+  const B=[];String(t||'').replace(/\r/g,'').split(/\n+/).map(l=>l.trim()).filter(Boolean).forEach(l=>{let m;
+    if((m=/^#\s+(.*)$/.exec(l)))B.push({t:'h1',text:m[1]});else if((m=/^##\s+(.*)$/.exec(l)))B.push({t:'h2',text:m[1]});
+    else if((m=/^###+\s+(.*)$/.exec(l)))B.push({t:'h3',text:m[1]});
+    else if((m=/^\*\*(.+?)\*\*\s*:?\s*(.*)$/.exec(l))){B.push({t:'item',text:m[1].replace(/:$/,'')});if(m[2])B.push({t:'p',text:m[2]})}
+    else if(/^\[.*\]$/.test(l))B.push({t:'note',text:l});else B.push({t:'p',text:l.replace(/\*\*/g,'')})});
+  return B;
+}
+const RPT_TAG={kick:['div','rk'],h1:['h1',''],sub:['div','rs'],h2:['h2',''],h3:['h3',''],item:['div','ri'],p:['p',''],note:['p','rn'],sign:['div','rg']};
+function rptHtml(B){let first=true;return (B||[]).map(b=>{const [tg,c]=RPT_TAG[b.t]||['p',''];const cls=b.t==='sign'&&first?(first=false,'rg rg1'):c;
+  return `<${tg}${cls?` class="${cls}"`:''} data-t="${b.t}">${esc(b.text)}</${tg}>`}).join('')}
+function rptRead(){const ed=$('#rptEd');if(!ed)return RPT?.blocks||[];const out=[];
+  ed.childNodes.forEach(n=>{const text=(n.textContent||'').replace(/\s+/g,' ').trim();if(!text)return;let t=n.dataset?.t;if(!t)t={h1:'h1',h2:'h2',h3:'h3'}[(n.tagName||'').toLowerCase()]||'p';out.push({t,text})});
+  return out}
+function rptName(ext){const R=rptState(),sc=curScavo();return `Report_${String(R.numero||'').padStart(2,'0')}_${safe(scavoName(sc)).replace(/\s+/g,'_')}.${ext}`}
+async function rptDocx(B){
+  const F='Century Gothic',L=360;/* testo 10 pt (sz 20), interlinea esatta 18 pt (360 twip) */
+  const run=(t,o={})=>`<w:r><w:rPr><w:rFonts w:ascii="${F}" w:hAnsi="${F}" w:cs="${F}" w:eastAsia="${F}"/>${o.b?'<w:b/>':''}${o.i?'<w:i/>':''}${o.color?`<w:color w:val="${o.color}"/>`:''}<w:sz w:val="${o.sz||20}"/><w:szCs w:val="${o.sz||20}"/><w:lang w:val="it-IT"/></w:rPr><w:t xml:space="preserve">${xe(t)}</w:t></w:r>`;
+  const par=(r,o={})=>`<w:p><w:pPr>${o.keep?'<w:keepNext/>':''}<w:spacing w:before="${o.before||0}" w:after="${o.after??120}" w:line="${o.line||L}" w:lineRule="${o.line?'auto':'exact'}"/>${o.jc?`<w:jc w:val="${o.jc}"/>`:''}</w:pPr>${r}</w:p>`;
+  const ST={kick:[{b:1,color:'555555'},{jc:'center',after:40}],h1:[{b:1,sz:28},{jc:'center',after:60,line:276}],sub:[{color:'444444'},{jc:'center',after:40}],
+    h2:[{b:1,sz:24},{before:300,after:120,keep:1,line:276}],h3:[{b:1,sz:22},{before:220,after:100,keep:1,line:276}],
+    item:[{b:1},{before:140,after:0,keep:1}],p:[{},{jc:'both',after:120}],note:[{i:1,color:'777777'},{after:120}],sign:[{},{jc:'right',after:0}]};
+  let body='';B.forEach((b,i)=>{const [ro,po]=ST[b.t]||ST.p;if(b.t==='sign'&&B[i-1]?.t!=='sign')body+=par('',{after:360});body+=par(run(b.text,ro),po)});
+  const W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const JSZip=await zipLib(),z=new JSZip();
+  z.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>');
+  z.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  z.file('word/_rels/document.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+  z.file('word/styles.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${F}" w:hAnsi="${F}" w:cs="${F}" w:eastAsia="${F}"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="it-IT"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="${L}" w:lineRule="exact"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`);
+  z.file('word/document.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+  return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
+const RPT_CSS=`.rk{text-align:center;font-weight:700;color:#555;letter-spacing:.06em}h1{text-align:center;font-size:14pt;line-height:1.3;margin:3pt 0}.rs{text-align:center;color:#444}
+h2{font-size:12pt;line-height:1.3;margin:16pt 0 6pt}h3{font-size:11pt;line-height:1.3;margin:12pt 0 5pt}.ri{font-weight:700;margin:8pt 0 0}p{margin:0 0 6pt;text-align:justify}.rn{color:#777;font-style:italic}.rg{text-align:right}.rg1{margin-top:20pt}`;
+function rptPrint(B){
+  const css=`@page{size:A4;margin:2cm}body{font-family:'Century Gothic',CenturyGothic,AppleGothic,sans-serif;font-size:10pt;line-height:18pt;color:#111;margin:0}h2,h3,.ri{break-after:avoid}${RPT_CSS}`;
+  const html=`<!doctype html><html lang="it"><head><meta charset="utf-8"><title>${esc(rptName('pdf').replace(/\.pdf$/,''))}</title><style>${css}</style></head><body>${rptHtml(B)}</body></html>`;
+  const f=document.createElement('iframe');f.setAttribute('aria-hidden','true');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.append(f);
+  const d=f.contentDocument;d.open();d.write(html);d.close();
+  setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){toast('Stampa non disponibile su questo dispositivo: usa Word (.docx).')}setTimeout(()=>f.remove(),60000)},300);
+}
+async function rptCopy(text){try{await navigator.clipboard.writeText(text);return true}catch(e){}
+  const t=document.createElement('textarea');t.value=text;t.style.cssText='position:fixed;left:-9999px';document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}t.remove();return ok}
+function rptMarkDone(){const sc=curScavo(),R=rptState(),n=parseInt(R.numero,10);
+  if(sc&&canEditScavo()&&n&&n>(+sc.reportN||0)){const {id,...d}=sc;put('scavi/'+id,{...d,reportN:String(n)})}}
+function renderReport(){
+  const R=rptState(),D=rptDati();
+  const pres=[['7','Ultima settimana'],['14','Ultime due settimane'],['30','Ultimo mese'],['custom','Da… a…'],['all','Tutto lo scavo']];
+  $('#main').innerHTML=`<div class="stack"><div class="row"><h2>Report di periodo</h2></div>
+    <section class="panel"><p class="note" style="margin:0 14px">Bozza discorsiva ricavata dalle sezioni create nel periodo e dalle schede US che vi compaiono (o con data di rilevamento nel periodo). La correggi qui sotto e la esporti in Word o in PDF, nella sottocartella REPORT del cantiere.</p>
+    <div class="grid12">
+      <label class="f c4"><span>Periodo</span><select id="rpPre">${pres.map(([v,l])=>`<option value="${v}"${R.preset===v?' selected':''}>${l}</option>`).join('')}</select></label>
+      <label class="f c4"><span>Dal</span><input type="date" id="rpFrom" value="${esc(R.from||'')}" ${R.preset==='all'?'disabled':''}></label>
+      <label class="f c4"><span>Al</span><input type="date" id="rpTo" value="${esc(R.to||'')}" ${R.preset==='all'?'disabled':''}></label>
+      <label class="f c4"><span>Report n.</span><input id="rpNum" inputmode="numeric" value="${esc(R.numero||'')}"></label>
+      <label class="f c8"><span>Attività</span><input id="rpTit" value="${esc(R.titolo||'')}" placeholder="Controllo archeologico in corso d’opera e sondaggi stratigrafici"></label>
+      <label class="f c12"><span>Ubicazione</span><input id="rpUb" value="${esc(R.ubicazione||'')}" placeholder="es. Cesena, Calisese, via Malanotte"></label>
+      <label class="f c12"><span>Cartella degli elaborati grafici (per Claude)</span><input id="rpDir" value="${esc(R.cartella||'')}" placeholder="es. E:\\AKANTHOS\\00_RELAZIONI FADINI\\2026\\…"></label>
+    </div>
+    <p class="note" style="margin:0 14px 10px"><b>${D.sez.length}</b> ${D.sez.length===1?'sezione':'sezioni'} in ${D.trs.length} ${D.trs.length===1?'trincea':'trincee'} · <b>${D.us.length}</b> US${D.us.length?': '+esc(D.us.map(u=>u.numero).join(', ')):''}</p>
+    <div class="row" style="padding:0 14px 14px"><button class="primary" id="rpGo">${R.blocks?'Ricomponi la bozza':'Componi la bozza'}</button>
+      <button id="rpClaude" title="Copia sezioni e schede del periodo con le istruzioni, da incollare in una chat di Claude">Copia per Claude</button>
+      <button id="rpPaste">Incolla il testo di Claude</button></div>
+    <div id="rpPasteBox" hidden style="padding:0 14px 14px"><p class="note">Incolla qui il report scritto da Claude: sostituisce la bozza.</p>
+      <textarea id="rpPasteTxt" rows="8" style="width:100%"></textarea>
+      <div class="row"><button class="primary" id="rpPasteOk">Usa questo testo</button><button class="ghost" id="rpPasteNo">Annulla</button></div></div>
+    </section>
+    ${fsPanel()}
+    ${R.blocks?`<section class="panel"><div class="row" style="padding:12px 14px 0"><b>Bozza del report</b><span class="note">Tocca il testo per correggerlo.</span><span class="spacer"></span>
+      <button id="rpDocx">Word (.docx)</button><button id="rpPdf">PDF / Stampa</button></div>
+      <div id="rptEd" class="rpt" contenteditable="true" spellcheck="true" lang="it">${rptHtml(R.blocks)}</div></section>`:''}</div>`;
+  fsBind();
+  const keep=()=>{if($('#rptEd'))R.blocks=rptRead();rptSave()};
+  $('#rpPre').onchange=e=>{keep();R.preset=e.target.value;const r=rptRange(R.preset);if(r)Object.assign(R,r);rptSave();renderReport()};
+  const dch=()=>{keep();R.preset='custom';R.from=$('#rpFrom').value;R.to=$('#rpTo').value;if(R.from&&R.to&&R.from>R.to){const x=R.from;R.from=R.to;R.to=x}rptSave();renderReport()};
+  $('#rpFrom').onchange=dch;$('#rpTo').onchange=dch;
+  $('#rpNum').oninput=e=>{R.numero=e.target.value.trim();rptSave()};
+  $('#rpTit').oninput=e=>{R.titolo=e.target.value;rptSave()};
+  $('#rpUb').oninput=e=>{R.ubicazione=e.target.value;rptSave()};
+  $('#rpUb').onchange=e=>{const sc=curScavo(),v=e.target.value.trim();if(sc&&canEditScavo()&&(sc.ubicazione||'')!==v){const {id,...d}=sc;put('scavi/'+id,{...d,ubicazione:v})}};
+  $('#rpDir').oninput=e=>{R.cartella=e.target.value.trim();rptSave()};
+  $('#rpGo').onclick=()=>{if(R.blocks&&!confirm('Ricomporre la bozza? Le correzioni fatte a mano andranno perse.'))return;
+    R.blocks=composeReport(rptDati());rptSave();renderReport();toast('Bozza composta: puoi correggerla nel riquadro.')};
+  $('#rpClaude').onclick=async()=>{const D=rptDati();if(!D.sez.length&&!D.us.length){toast('Nel periodo non ci sono sezioni né schede.');return}
+    const ok=await rptCopy(claudePrompt(D));toast(ok?'Copiato. Incollalo in una chat di Claude, poi torna qui con «Incolla il testo di Claude».':'Copia non riuscita su questo dispositivo.',6000)};
+  $('#rpPaste').onclick=()=>{$('#rpPasteBox').hidden=false;$('#rpPasteTxt').focus()};
+  $('#rpPasteNo').onclick=()=>{$('#rpPasteBox').hidden=true};
+  $('#rpPasteOk').onclick=()=>{const B=parseReportText($('#rpPasteTxt').value);if(!B.length){toast('Incolla prima il testo.');return}R.blocks=B;rptSave();renderReport();toast('Testo di Claude inserito nella bozza.')};
+  const ed=$('#rptEd');if(ed){ed.oninput=()=>{clearTimeout(ed._t);ed._t=setTimeout(keep,400)};ed.onblur=keep}
+  const dx=$('#rpDocx');if(dx)dx.onclick=async()=>{keep();try{await offerFile(rptName('docx'),await rptDocx(R.blocks),'REPORT');rptMarkDone()}catch(e){toast('Word non riuscito: '+e.message)}};
+  const pf=$('#rpPdf');if(pf)pf.onclick=()=>{keep();rptPrint(R.blocks);rptMarkDone()};
+}
 
 /* ---------- scavo */
 let nuovoScavo=false;
