@@ -17,7 +17,7 @@ window.MODO_CAMPO=(m==='campo');if(window.MODO_CAMPO)document.documentElement.cl
 <meta name="theme-color" content="#1F3A8A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=Jost:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<script>window.TS_VER="3.0";window.TS_BUILD="04/12/2026 10:30";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
+<script>window.TS_VER="3.1";window.TS_BUILD="04/12/2026 16:30";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
 <style>
 /* Layout: blocco note da trincea — testata blu cobalto con scavo e stato, quattro schede (Trincee, US, Esporta, Scavo), contenuti a pannelli; una colonna sul telefono, due sul tablet orizzontale */
 :root{
@@ -597,18 +597,18 @@ const FS_OK=typeof window.showSaveFilePicker==='function'&&typeof window.showDir
 function fsIdb(){return new Promise((ok,ko)=>{const r=indexedDB.open('taccuino-cartelle',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
 async function fsGet(k){try{const d=await fsIdb();return await new Promise(ok=>{const q=d.transaction('h').objectStore('h').get(k);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})}catch(e){return null}}
 async function fsPut(k,v){try{const d=await fsIdb();await new Promise(ok=>{const t=d.transaction('h','readwrite');t.objectStore('h').put(v,k);t.oncomplete=ok;t.onerror=ok})}catch(e){}}
-function fsSub(name){const n=String(name).toLowerCase();
-  if(/^report/.test(n))return'Report';if(/^(elenco|ricerca)/.test(n)||/\.(xlsx|csv)$/.test(n))return'Elenchi';if(/^sezion/.test(n))return'Sezioni';
-  if(/matrix/.test(n)||/\.(svg|png)$/.test(n))return'Matrix';if(/^(backup|archivio)/.test(n)||/\.json$/.test(n))return'Dati';return'Schede US'}
+function fsSub(name,forza){if(forza)return forza;const n=String(name).toLowerCase();
+  if(/^report/.test(n))return'REPORT';if(/^(elenco|ricerca)/.test(n)||/\.(xlsx|csv)$/.test(n))return'ELENCHI';if(/sezion/.test(n))return'SEZIONI';
+  if(/statin/.test(n))return'STATINI';if(/matrix/.test(n)||/\.(svg|png)$/.test(n))return'MATRIX';if(/^(backup|archivio|dati)/.test(n)||/\.json$/.test(n))return'DATI';return'SCHEDE US'}
 async function fsPerm(h,ask){try{if(await h.queryPermission({mode:'readwrite'})==='granted')return true;return ask&&await h.requestPermission({mode:'readwrite'})==='granted'}catch(e){return false}}
 async function fsCartella(scId){return scId?await fsGet(FS_KEY+scId):null}
 async function fsScegli(scId){let h;try{h=await showDirectoryPicker({id:'taccuino-scavo',mode:'readwrite'})}catch(e){return null}await fsPut(FS_KEY+scId,h);return h}
 async function fsScrivi(dir,name,blob){const fh=await dir.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(blob);await w.close()}
 /* true = gestito (salvato o annullato); false = usa il download normale */
-async function fsSave(name,blob,scId){
+async function fsSave(name,blob,scId,forza){
   if(!FS_OK||!scId)return false;
-  const sub=fsSub(name);let base=await fsCartella(scId);
-  if(!base){toast('Scegli la cartella di questo scavo sul computer: le esportazioni andranno lì, nelle sottocartelle Schede US, Report, Elenchi.');
+  const sub=fsSub(name,forza);let base=await fsCartella(scId);
+  if(!base){toast('Scegli la cartella di questo scavo sul computer: le esportazioni andranno lì, ciascuna nella sua sottocartella (SCHEDE US, SEZIONI, REPORT, MATRIX, ELENCHI, DATI).');
     base=await fsScegli(scId);if(!base)return true;
     try{const d=await base.getDirectoryHandle(sub,{create:true});await fsScrivi(d,name,blob);toast(`Salvato in ${base.name} / ${sub} / ${name}`);fsLabel();return true}catch(e){return false}}
   let start=base,dir=null;if(await fsPerm(base,true)){try{dir=await base.getDirectoryHandle(sub,{create:true});start=dir}catch(e){}}
@@ -618,10 +618,10 @@ async function fsSave(name,blob,scId){
     return false}
 }
 async function fsLabel(){const el=document.getElementById('fsNome');if(!el)return;const h=await fsCartella(FS_SC());el.textContent=h?h.name:'non ancora scelta'}
-function fsPanel(){return FS_OK?`<div class="fsrow" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px"><span>Cartella sul computer: <b id="fsNome">…</b></span><button type="button" id="fsCambia">Scegli o cambia cartella</button><span class="note" style="flex-basis:100%;margin:0">Le esportazioni si aprono qui, nelle sottocartelle Schede US, Report ed Elenchi.</span></div>`:''}
+function fsPanel(){return FS_OK?`<div class="fsrow" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px"><span>Cartella sul computer: <b id="fsNome">…</b></span><button type="button" id="fsCambia">Scegli o cambia cartella</button><span class="note" style="flex-basis:100%;margin:0">Le esportazioni si aprono qui, nelle sottocartelle SCHEDE US, SEZIONI, REPORT, MATRIX, ELENCHI e DATI. Poi «Sincronizza E-NAS» le porta sul NAS.</span></div>`:''}
 function fsBind(){const b=document.getElementById('fsCambia');if(!b)return;fsLabel();b.onclick=async()=>{const h=await fsScegli(FS_SC());if(h){toast('Cartella dello scavo: '+h.name);fsLabel()}}}
-async function offerFile(name,blob){
-  if(await fsSave(name,blob,S.cur))return;
+async function offerFile(name,blob,sub){
+  if(await fsSave(name,blob,S.cur,sub))return;
   try{const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
     if(navigator.canShare&&navigator.canShare({files:[f]})&&/iPhone|iPad|Android|Macintosh/i.test(navigator.userAgent)&&'ontouchend' in document){await navigator.share({files:[f],title:name});return}}
   catch(e){if(e&&e.name==='AbortError')return}
@@ -855,7 +855,7 @@ function renderSezione(){
   const ok=$('#dubOk');if(ok)ok.onclick=()=>{s.dubbi=[];const {id,...d}=s;put('sezioni/'+id,d);render()};
   $$('#fmt button').forEach(b=>b.onclick=()=>{S.fmt=b.dataset.f;persist();$$('#fmt button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
   const msg=(t,e)=>{const m=$('#sMsg');m.textContent=t;m.className='msg'+(e?' err':'')};
-  $('#dl').onclick=async()=>{try{const [n,b]=await sezFile(s,S.fmt);await offerFile(n,b)}catch(e){msg(e.message,true)}};
+  $('#dl').onclick=async()=>{try{const [n,b]=await sezFile(s,S.fmt);await offerFile(n,b,'SEZIONI')}catch(e){msg(e.message,true)}};
   $('#drv').onclick=async()=>{msg('Salvo…');try{const [n,b]=await sezFile(s,S.fmt);const j=await toDrive(sc,'Sezioni',n,b);msg('Salvata in '+j.cartella+': '+n)}catch(e){msg(e.message,true)}};
   $('#delSez').onclick=()=>{$('#delBox').innerHTML=`<div class="confirm"><span>Eliminare definitivamente questa sezione? Le schede US restano.</span><button class="sm danger" id="delY">Elimina</button><button class="sm" id="delN">Annulla</button></div>`;
     $('#delY').onclick=()=>{clearTimeout(sezSaveT);remove('sezioni/'+s.id);syncRels(sc.id);S.view=null;render()};$('#delN').onclick=()=>$('#delBox').innerHTML=''};
