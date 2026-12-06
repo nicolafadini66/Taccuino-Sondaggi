@@ -17,7 +17,7 @@ window.MODO_CAMPO=(m==='campo');if(window.MODO_CAMPO)document.documentElement.cl
 <meta name="theme-color" content="#1F3A8A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=Jost:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<script>window.TS_VER="3.3";window.TS_BUILD="06/12/2026 10:30";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
+<script>window.TS_VER="3.4";window.TS_BUILD="06/12/2026 11:00";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
 <style>
 /* Layout: blocco note da trincea — testata blu cobalto con scavo e stato, quattro schede (Trincee, US, Esporta, Scavo), contenuti a pannelli; una colonna sul telefono, due sul tablet orizzontale */
 :root{
@@ -126,6 +126,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--focus);outline:none;b
 .combo>.pk{border-left:0;border-top-left-radius:0;border-bottom-left-radius:0;padding:0 12px;min-width:44px;justify-content:center;color:var(--muted);background:var(--sunk)}
 .combo>.pk[aria-expanded="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .usPick .chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.dettTg{justify-self:start;margin:-2px 0 4px 36px;font-size:13px}.dettStr{margin:0 0 10px 36px;padding:10px;background:var(--sunk)}@media (max-width:720px){.dettTg,.dettStr{margin-left:0}}
 .usPick{display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:var(--sunk);border:1px solid var(--line);border-radius:var(--r)}
 table.us.mini{min-width:520px;font-size:14px}
 .sheet{background-color:var(--sunk);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:18px 18px;border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;justify-content:center;min-width:0}
@@ -346,19 +347,51 @@ const usBreve=(sc,n)=>{const u=findUs(sc,n);return u&&u.breve||''};
 const pvStrati=(sc,L)=>sezioniScavo(sc).sort((a,b)=>(a.creata||0)-(b.creata||0)).flatMap(s=>(s.strati||[]).filter(x=>x.pv&&!normNum(x.us)&&(!L||x.pv===L)).map(x=>({x,s})));
 const pvDescr=(sc,L)=>{const f=pvStrati(sc,L).find(o=>o.x.descr);return f?f.x.descr:''};
 const pvLettere=sc=>[...new Set(pvStrati(sc).map(o=>o.x.pv))].sort(nat);
-function attribuisci(sc,L,n){n=normNum(n);if(!n||!L)return;const descr=pvDescr(sc,L),altre=[...new Set(pvStrati(sc,L).map(o=>o.x.descr).filter(d=>d&&d!==descr))];
+/* ---- scheda breve dello strato: gli stessi campi della scheda US, compilabili in trincea anche prima del numero di US ---- */
+const CAMPI_STRATO=[['definizione','Definizione',6],['interpretazione','Interpretazione',6],['geologici','Componenti inorganici (geologici)',12],
+  ['organici','Componenti organici',6],['artificiali','Componenti artificiali',6],['colore','Colore',6],['consistenza','Consistenza',6],['note','Note',12]];
+const DEF_STRATO=['strato','taglio','riempimento','struttura'];
+const campoUs=k=>k==='note'?'osservazioni':k;
+function listaStrato(k,sc){if(k==='note')return[];
+  const base=k==='definizione'?[...DEF_STRATO,...usOf(sc).map(u=>String(u.definizione||'').trim()).filter(v=>v&&!VOCI.definizione.includes(v))]:vociFor(k,sc);
+  const set=new Set(base);sezioniScavo(sc).forEach(o=>(o.strati||[]).forEach(y=>{const v=y.f&&y.f[k];if(v)(MULTI.has(k)?tk(v):[String(v).trim()]).forEach(w=>w&&w.length<60&&set.add(w))}));
+  const l=[...set];return k==='definizione'?[...DEF_STRATO,...l.filter(v=>!DEF_STRATO.includes(v)).sort((a,b)=>a.localeCompare(b,'it'))]:l.sort((a,b)=>a.localeCompare(b,'it'))}
+const pvF=(sc,L)=>{const o=pvStrati(sc,L).find(o=>o.x.f&&Object.values(o.x.f).some(Boolean));return o?o.x.f:null};
+const breveDa=f=>{const d=composeDesc({...f,tipo:'US'}).replace(/\.$/,'');return /^Strato$/i.test(d)?'':d};
+function fOf(sc,x){const n=normNum(x.us),u=n&&findUs(sc,n);if(u){const o={};CAMPI_STRATO.forEach(([k])=>o[k]=u[campoUs(k)]||'');return o}
+  return {...(x.pv&&!n?(pvF(sc,x.pv)||{}):{}),...(x.f||{})}}
+/* scrive un campo: nella scheda US se c'è, altrimenti nello strato (per uno strato con la lettera, in tutte le sezioni dove compare) */
+function setCampo(sc,s,x,k,v){const n=normNum(x.us),u=n&&findUs(sc,n);
+  if(u){u[campoUs(k)]=v;if(u.descAuto!==false)u.descrizione=composeDesc({...u,tipo:'US'});const b=breveDa(u);if(b&&(!u.breve||u.breve===u._autoBreve)){u.breve=u._autoBreve=b}saveUs(u);return}
+  const upd=y=>{y.f={...(y.f||{}),[k]:v};const b=breveDa(y.f);if(b&&(!y.descr||y.descr===y._auto)){y.descr=y._auto=b}};
+  if(x.pv&&!n){const L=x.pv,f={...(pvF(sc,L)||{}),...(x.f||{}),[k]:v};
+    s.strati.forEach(y=>{if(y.pv===L&&!normNum(y.us)){y.f={...f};const b=breveDa(f);if(b&&(!y.descr||y.descr===y._auto)){y.descr=y._auto=b}}});
+    sezioniScavo(sc).forEach(o=>{if(o.id===s.id)return;if((o.strati||[]).some(y=>y.pv===L&&!normNum(y.us))){const {id,...dd}=o;dd.strati=dd.strati.map(y=>{if(y.pv!==L||normNum(y.us))return y;const z={...y,f:{...f}};const b=breveDa(f);if(b&&(!z.descr||z.descr===z._auto)){z.descr=z._auto=b}return z});put('sezioni/'+id,dd)}});return}
+  upd(x)}
+/* dalla descrizione dettata: le voci riconosciute vanno già nei campi (da verificare nella scheda breve) */
+function campiDaDescr(sc,descr){if(!descr||typeof localExtract!=='function')return null;
+  const lists={};['definizione','geologici','organici','artificiali','colore','consistenza'].forEach(k=>lists[k]=listaStrato(k,sc));
+  const e=localExtract(descr,'US',lists),f={};['definizione','geologici','organici','artificiali','colore','consistenza'].forEach(k=>{if(e[k])f[k]=e[k]});
+  const dn=norm(descr),it=listaStrato('interpretazione',sc).slice().sort((a,b)=>b.length-a.length).find(v=>dn.includes(norm(v)));if(it)f.interpretazione=it;
+  if(!f.definizione&&it)f.definizione='strato';
+  return Object.keys(f).length?f:null}
+function attribuisci(sc,L,n){n=normNum(n);if(!n||!L)return;const fL=pvF(sc,L);const descr=pvDescr(sc,L),altre=[...new Set(pvStrati(sc,L).map(o=>o.x.descr).filter(d=>d&&d!==descr))];
   sezioniScavo(sc).forEach(s=>{if((s.strati||[]).some(x=>x.pv===L&&!normNum(x.us))){const {id,...dd}=s;dd.strati=dd.strati.map(x=>x.pv===L&&!normNum(x.us)?{us:n,cm:x.cm}:x);put('sezioni/'+id,dd)}});
   let u=findUs(sc,n),msg;
-  if(!u){u=newUsRec(sc,n,descr?{breve:descr,descDettata:[descr,...altre].join('; ')}:{});msg=`Strato ${L} → US ${n}: creata la scheda${descr?' con la descrizione dettata':''}.`}
-  else{if(descr&&!u.breve){u.breve=descr;u.descDettata=[descr,...altre].join('; ');msg=`Strato ${L} → US ${n}: la descrizione dettata è andata nella scheda.`}
+  const campi={};if(fL)CAMPI_STRATO.forEach(([k])=>{if(fL[k])campi[campoUs(k)]=fL[k]});
+  if(!u){u=newUsRec(sc,n,{...campi,...(descr?{breve:descr}:{}),...(descr&&!fL?{descDettata:[descr,...altre].join('; ')}:{})});if(fL){const r=findUs(sc,n);if(r){r.descrizione=composeDesc({...r,tipo:'US'});saveUs(r)}}msg=`Strato ${L} → US ${n}: creata la scheda${descr?' con la descrizione dettata':''}.`}
+  else{const diversi=[];Object.entries(campi).forEach(([k,v])=>{if(!String(u[k]||'').trim())u[k]=v;else if(norm(u[k])!==norm(v))diversi.push(k+': '+v)});
+    if(diversi.length)u.osservazioni=[u.osservazioni,`Strato ${L} (${today()}): ${diversi.join('; ')}`].filter(Boolean).join('\n');
+    if(descr&&!u.breve){u.breve=descr;u.descDettata=[descr,...altre].join('; ');msg=`Strato ${L} → US ${n}: la descrizione dettata è andata nella scheda.`}
     else if(descr&&u.breve.trim().toLowerCase()!==descr.trim().toLowerCase()){u.osservazioni=[u.osservazioni,`Strato ${L} (${today()}): ${[descr,...altre].join('; ')}`].filter(Boolean).join('\n');msg=`Strato ${L} → US ${n}: resta la descrizione della US ${n}; quella dello strato ${L} è nelle Osservazioni della scheda.`}
     else msg=`Strato ${L} → US ${n}.`;saveUs(u)}
   syncRels(sc);return msg}
-function takeStrati(sc,strati){return(strati||[]).map(x=>{if(x.pv&&!normNum(x.us)){const o={us:'',pv:x.pv,cm:x.cm};if(x.descr&&x.descr!==pvDescr(sc,x.pv))o.descr=x.descr;return o}const u=findUs(sc,x.us);if(u&&x.descr&&!u.breve){u.breve=x.descr;saveUs(u)}return u||!x.descr?{us:x.us,cm:x.cm}:{us:x.us,cm:x.cm,descr:x.descr}})}
+function takeStrati(sc,strati){return(strati||[]).map(x=>{if(x.pv&&!normNum(x.us)){const o={us:'',pv:x.pv,cm:x.cm};if(x.descr&&x.descr!==pvDescr(sc,x.pv)){o.descr=x.descr;const f=campiDaDescr(sc,x.descr);if(f)o.f=f}return o}const u=findUs(sc,x.us);if(u&&x.descr&&!u.breve){u.breve=x.descr;saveUs(u)}if(u||!x.descr)return{us:x.us,cm:x.cm};const f=campiDaDescr(sc,x.descr);return f?{us:x.us,cm:x.cm,descr:x.descr,f}:{us:x.us,cm:x.cm,descr:x.descr}})}
 /* US che compaiono nelle sezioni ma non hanno ancora la scheda */
 function usSenzaScheda(sc,sez){const l=(sez?[sez]:sezioniScavo(sc)).flatMap(s=>(s.strati||[]).map(x=>normNum(x.us))).filter(Boolean);return [...new Set(l)].filter(n=>!findUs(sc,n)).sort(numSort)}
 function creaSchede(sc,nums){nums.forEach(n=>{if(findUs(sc,n))return;const d=sezioniScavo(sc).flatMap(s=>s.strati||[]).find(x=>normNum(x.us)===n&&x.descr);
-  newUsRec(sc,n,d?{breve:d.descr}:{})});
+  const df=sezioniScavo(sc).flatMap(s=>s.strati||[]).find(x=>normNum(x.us)===n&&x.f),campi={};if(df)CAMPI_STRATO.forEach(([k])=>{if(df.f[k])campi[campoUs(k)]=df.f[k]});
+  newUsRec(sc,n,{...campi,...(d?{breve:d.descr}:{})});if(df){const r=findUs(sc,n);if(r){r.descrizione=composeDesc({...r,tipo:'US'});saveUs(r)}}});
   sezioniScavo(sc).forEach(s=>{if((s.strati||[]).some(x=>x.descr&&nums.includes(normNum(x.us)))){const {id,...dd}=s;dd.strati=dd.strati.map(x=>nums.includes(normNum(x.us))?{us:x.us,cm:x.cm}:x);put('sezioni/'+id,dd)}});
   syncRels(sc)}
 /* sequenza fisica dalle sezioni: chi sta sopra copre chi sta sotto. I rapporti nati dalle sezioni (relAuto) si aggiornano da soli,
@@ -405,7 +438,8 @@ const VOCI={
   flottazione:['sì','no','parziale'],setacciatura:['sì','no','parziale'],
   posizione:['in tutta l’area','settore nord','settore sud','settore est','settore ovest','al centro dell’area','lungo la sezione'],
   interpretazione:['preparazione stradale','livellamento','riporto','deposito alluvionale','deposito naturale','strato di abbandono','crollo',
-    'piano di calpestio','strato di frequentazione','riempimento di fossa','fossa di spoliazione','buca di palo','taglio di fossa','sepoltura','arativo'],
+    'piano di calpestio','strato di frequentazione','riempimento di fossa','fossa di spoliazione','buca di palo','taglio di fossa','sepoltura','arativo',
+    'arativo romano','paleosuolo preromano','paleosuolo romano','paleosuolo non antropizzato'],
   osservazioni:['sterile','antropizzato','molto disturbato','intaccato da radici','parzialmente asportato','indagato solo in parte'],
   datazione:[],fase:[],responsabile:[]};
 /* voci a scelta multipla (separate da virgola) */
@@ -820,7 +854,8 @@ function renderSezione(){
         </section>
       </div>
     </div></div>`;
-  function rows(){const box=$('#strati');box.innerHTML='';
+  const apertiStr=new Set();
+  function rows(){const box=$('#strati');box.innerHTML='';const dl=$('#dlStrato');if(dl)dl.remove();
     s.strati.forEach((x,i)=>{const r=document.createElement('div');r.className='strato';
       r.innerHTML=`<div class="mv"><button aria-label="Sposta su" ${i?'':'disabled'}>▲</button><button aria-label="Sposta giù" ${i<s.strati.length-1?'':'disabled'}>▼</button></div>
         <div class="uscell"><input placeholder="US" value="${esc(normNum(x.us)?x.us:(x.pv||''))}" id="sus${i}" list="dlUs" autocapitalize="characters" ${x.pv&&!normNum(x.us)?'style="background:#fff4d6" title="Strato provvisorio: scrivi o scegli il numero di US"':''}><button class="pk" aria-label="Scegli la US dall'elenco" aria-expanded="false">▾</button></div>
@@ -859,7 +894,22 @@ function renderSezione(){
           const hit=all.filter(u=>normNum(u.numero).toLowerCase()===q||normNum(u.numero).toLowerCase().startsWith(q)||String(u.breve||u.definizione||'').toLowerCase().includes(q)).slice(0,40);
           pl.innerHTML=hit.length?btns(hit):'<span class="note">Nessuna US trovata: usa «Nuova US».</span>';bind()};
         bind()};
-      r.querySelector('.x').onclick=()=>{s.strati.splice(i,1);save(true)};box.append(r,pick)})}
+      r.querySelector('.x').onclick=()=>{s.strati.splice(i,1);save(true)};
+      /* scheda breve dello strato */
+      const tit=normNum(x.us)?'US '+normNum(x.us):x.pv?'strato '+x.pv:'strato '+(i+1),f=fOf(sc.id,x),pieni=CAMPI_STRATO.filter(([k])=>f[k]).length;
+      const tg=document.createElement('button');tg.type='button';tg.className='sm ghost dettTg';tg.setAttribute('aria-expanded',String(apertiStr.has(i)));
+      tg.textContent=(apertiStr.has(i)?'▾ ':'▸ ')+'Scheda '+tit+(pieni?` (${pieni} ${pieni===1?"campo":"campi"})`:' — componenti, colore, interpretazione…');
+      const det=document.createElement('div');det.className='panel dettStr';det.hidden=!apertiStr.has(i);
+      det.innerHTML=`<div class="grid12">${CAMPI_STRATO.map(([k,l,sp])=>k==='note'?`<label class="f c12"><span>${l}</span><textarea rows="2" data-cf="${k}" placeholder="es. confronta sezioni trincea 11">${esc(f[k]||'')}</textarea></label>`
+        :`<div class="f c${sp}"><span>${l}${MULTI.has(k)?' <small>(più voci)</small>':''}</span>${pickHtml('c'+i+'_'+k,`<input data-cf="${k}" value="${esc(f[k]||'')}" autocomplete="off">`)}<div class="simili" data-csim="${k}"></div></div>`).join('')}</div>
+        <p class="note">Le tendine sono quelle della scheda US; una voce scritta a mano entra nell'elenco. ${x.pv&&!normNum(x.us)?'Valgono per lo strato '+esc(x.pv)+' in tutte le sezioni: quando gli dai il numero vanno nella scheda US.':normNum(x.us)&&findUs(sc.id,x.us)?'Sono i campi della scheda US '+esc(normNum(x.us))+'.':'Andranno nella scheda US quando la crei.'}</p>`;
+      tg.onclick=()=>{if(apertiStr.has(i))apertiStr.delete(i);else apertiStr.add(i);det.hidden=!apertiStr.has(i);tg.setAttribute('aria-expanded',String(!det.hidden));tg.textContent=(det.hidden?'▸ ':'▾ ')+tg.textContent.slice(2)};
+      bindPick(det,k=>listaStrato(k.replace(/^c\d+_/,''),sc.id),{has:k=>MULTI.has(k.replace(/^c\d+_/,''))});
+      det.querySelectorAll('[data-cf]').forEach(inp=>{const k=inp.dataset.cf,sim=det.querySelector(`[data-csim="${k}"]`);
+        inp.addEventListener('input',()=>{setCampo(sc.id,s,x,k,inp.value.trim());const nd=normNum(x.us)?usBreve(sc.id,x.us):(x.descr||'');if(nd&&de.value!==nd&&document.activeElement!==de)de.value=nd;save(false);
+          if(sim&&k!=='note'){const v=vociSimili(inp.value,listaStrato(k,sc.id),MULTI.has(k));sim.innerHTML=v.map(o=>`<button type="button" class="sm" data-da="${esc(o.da)}" data-a="${esc(o.a)}">«${esc(o.da)}» → ${esc(o.a)}?</button>`).join('');
+            sim.querySelectorAll('button').forEach(b=>b.onclick=()=>{inp.value=MULTI.has(k)?tk(inp.value).map(t=>t===b.dataset.da?b.dataset.a:t).join(', '):b.dataset.a;inp.dispatchEvent(new Event('input'))})}})});
+      box.append(r,pick,tg,det)})}
   function links(){
     $('#dlUs').innerHTML=usOf(sc.id).map(u=>`<option value="${esc(u.numero)}">${esc(u.breve||u.definizione||'')}</option>`).join('');
     const st=s.strati.filter(x=>normNum(x.us));
