@@ -17,7 +17,7 @@ window.MODO_CAMPO=(m==='campo');if(window.MODO_CAMPO)document.documentElement.cl
 <meta name="theme-color" content="#1F3A8A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=Jost:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<script>window.TS_VER="4.0";window.TS_BUILD="06/12/2026 12:00";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
+<script>window.TS_VER="4.0";window.TS_BUILD="06/12/2026 11:40";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
 <style>
 /* Layout: blocco note da trincea — testata blu cobalto con scavo e stato, quattro schede (Trincee, US, Esporta, Scavo), contenuti a pannelli; una colonna sul telefono, due sul tablet orizzontale */
 :root{
@@ -130,6 +130,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--focus);outline:none;b
 .pvIn,.pvIn:focus{background:#f5b400!important;color:#111!important;-webkit-text-fill-color:#111;font-weight:700;border-color:#b07f00!important}.pvIn::placeholder{color:#333}
 .gBar{position:sticky;bottom:0;z-index:5;display:flex;gap:8px;padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));background:var(--paper)}.gBar button{flex:1;min-height:56px;font-size:17px}
 #gCm,#gId{min-height:52px;font-size:20px}
+.sd{padding:0;overflow:hidden}.sd-r{display:grid;grid-template-columns:92px minmax(0,1fr);border-bottom:1px solid var(--ink);cursor:pointer}
+.sd-r:first-child{border-top:2px solid var(--ink)}.sd-l{position:relative;border-right:2px solid var(--ink);display:flex;align-items:center;justify-content:center;background:var(--sunk)}
+.sd-cm{position:absolute;left:4px;top:4px;font-size:13px;font-weight:700;color:var(--ink);font-family:var(--f-mono)}
+.sd-id{font-family:'Century Gothic',CenturyGothic,AppleGothic,sans-serif;font-weight:700;font-size:18px;border:2px solid var(--ink);padding:2px 12px;background:var(--surface);color:var(--ink)}
+.sd-id.positiva{border-radius:50%}.sd-id.negativa{border-radius:0}.sd-id.struttura{border-radius:0;clip-path:polygon(50% 0,100% 30%,100% 100%,0 100%,0 30%);padding-top:10px}
+.sd-t{padding:8px 10px;align-self:center}.sd-h{font-weight:700;margin-bottom:2px}.sd-d{color:var(--muted);margin-top:4px}.sd-tot{padding:8px 10px;text-align:right;font-weight:700}
+@media print{header,nav,.ov-bar,#sdBack,#sdPrint,.note,.gBar{display:none!important}.sd-r{break-inside:avoid}}
 .dettTg{justify-self:start;margin:-2px 0 4px 36px;font-size:13px}.dettStr{margin:0 0 10px 36px;padding:10px;background:var(--sunk)}@media (max-width:720px){.dettTg,.dettStr{margin-left:0}}
 .usPick{display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:var(--sunk);border:1px solid var(--line);border-radius:var(--r)}
 table.us.mini{min-width:520px;font-size:14px}
@@ -251,8 +258,8 @@ const canEditScavo=()=>['responsabile','socio'].includes(me().ruolo);
 /* ============================================================ dati locali + sincronizzazione */
 const DKEY=()=>'ts-data-'+hashStr(API.url||'locale');
 let S={docs:{},outbox:[],since:0,cur:null,tab:'trincee',view:null,openSez:null,openUs:null,fmt:'png',lastSync:0,syncErr:''};
-function loadLocal(){const d=ls.get(DKEY(),null);if(d){S.docs=d.docs||{};S.outbox=d.outbox||[];S.since=d.since||0;S.cur=d.cur||null;S.tab=d.tab||'trincee';S.fmt=d.fmt||'png'}}
-let saveT;function persist(){clearTimeout(saveT);saveT=setTimeout(()=>ls.set(DKEY(),{docs:S.docs,outbox:S.outbox,since:S.since,cur:S.cur,tab:S.tab,fmt:S.fmt}),150)}
+function loadLocal(){const d=ls.get(DKEY(),null);if(d){S.docs=d.docs||{};S.outbox=d.outbox||[];S.since=d.since||0;S.cur=d.cur||null;S.tab=d.tab||'trincee';S.fmt=d.fmt||'png';S.sezVista=d.sezVista||'pulita'}}
+let saveT;function persist(){clearTimeout(saveT);saveT=setTimeout(()=>ls.set(DKEY(),{docs:S.docs,outbox:S.outbox,since:S.since,cur:S.cur,tab:S.tab,fmt:S.fmt,sezVista:S.sezVista}),150)}
 function put(path,data){const d=JSON.parse(JSON.stringify(data));d.updated=Date.now();d.by=me().username||'';S.docs[path]=d;
   S.outbox=S.outbox.filter(o=>o.path!==path);S.outbox.push({path,data:d});persist();kick();renderSync();return d}
 function remove(path){delete S.docs[path];S.outbox=S.outbox.filter(o=>o.path!==path);S.outbox.push({path,del:true});persist();kick();renderSync()}
@@ -300,7 +307,7 @@ const findUs=(sc,n)=>{n=normNum(n);return usOf(sc).find(u=>normNum(u.numero)===n
 const trLabel=t=>t?`${t.tipo||'TRINCEA'} ${t.numero||'?'}`.toUpperCase():'';
 const trShort=t=>t?(t.tipo==='TRINCEA'||!t.tipo?'Tr. ':t.tipo==='SONDAGGIO'?'Sond. ':t.tipo==='SAGGIO'?'Sagg. ':t.tipo+' ')+(t.numero||'?'):'';
 const sezTitle=s=>{const t=S.docs['trincee/'+s.trincea];return trLabel(t)+(s.numero?', SEZIONE '+s.numero:'')+(s.pozzetto?' (POZZETTO '+s.pozzetto+')':'')};
-const sezFileName=s=>sezTitle(s).replace(', ',' - ');
+const sezFileName=s=>sezTitle(s).replace(', ',' - ')+(vistaDesc()?' - con descrizioni':'');
 const sezTot=s=>(s.strati||[]).reduce((a,b)=>a+num(b.cm),0)/100;
 const intest=sc=>[sc?.intest1||[sc?.localita,sc?.anno].filter(Boolean).join(' ').toUpperCase(),sc?.intest2||sc?.cantiere||''];
 
@@ -551,8 +558,34 @@ function usShape(ctx,k,lw,cx,cy,em,lab,kind,bold){
   ctx.stroke();return{w,h};
 }
 function wrapW(ctx,t,maxw){const out=[];let r='';String(t).split(/\s+/).forEach(p=>{const c=r?r+' '+p:p;if(r&&ctx.measureText(c).width>maxw){out.push(r);r=p}else r=c});if(r)out.push(r);return out}
-function sezCanvas(s,k){const sz=sezSize(s,k),c=document.createElement('canvas');c.width=sz.w;c.height=sz.h;drawSez(c.getContext('2d'),s,k,false);return c}
-function previewSez(s){const cv=$('#cv');if(!cv)return;const cssW=Math.min(cv.parentNode.clientWidth-28,760)||600,dpr=devicePixelRatio||1,k=cssW/(G.fx1-G.fx0)*dpr,sz=sezSize(s,k);cv.width=sz.w;cv.height=sz.h;drawSez(cv.getContext('2d'),s,k,true)}
+function sezCanvasPulita(s,k){const sz=sezSize(s,k),c=document.createElement('canvas');c.width=sz.w;c.height=sz.h;drawSez(c.getContext('2d'),s,k,false);return c}
+/* numero e descrizione di ogni strato (anche per la vista «Sezione + descrizioni») */
+function infoStrato(sc,x){const n=normNum(x.us),u=n&&findUs(sc,n),pv=!n&&x.pv;
+  const f=u?Object.fromEntries(CAMPI_STRATO.map(([k])=>[k,u[campoUs(k)]||''])):fOf(sc,x);
+  const descr=u?(u.breve||u.descrizione||''):pv?(x.descr||pvDescr(sc,pv)):(x.descr||'');
+  return{lab:n||pv||'?',head:(n?'US '+n:pv?'Strato '+pv:'Strato')+(f.interpretazione?' – '+f.interpretazione:''),descr,f,u,pv}}
+/* sezione con, a destra, numero e descrizione delle unità, allineati al centro di ogni strato */
+function drawSezDesc(c0,s,k,canvas){const sc=s.scavo,st=s.strati||[],colW=Math.round(3.6*k),pad=Math.round(0.12*k),em=0.075*k,lh=em*1.32;
+  const tmp=document.createElement('canvas').getContext('2d');
+  const blocchi=st.map(x=>{const i=infoStrato(sc,x);tmp.font='bold '+em+'px '+SF;const h1=wrapW(tmp,i.head,colW-2*pad);tmp.font=em+'px '+SF;const d=i.descr?wrapW(tmp,i.descr,colW-2*pad):[];return{h1,d,hh:(h1.length+d.length)*lh+em*0.5}});
+  /* posizione: centro dello strato, poi si scende se si sovrappone al blocco sopra */
+  let y=0,last=G.fTop*k+0.05*k;const pos=st.map((x,i)=>{const sp=num(x.cm)/100,mid=(G.fTop-(y-sp/2))*k;y-=sp;let top=Math.max(mid-blocchi[i].hh/2,last);last=top+blocchi[i].hh+em*0.4;return{mid,top}});
+  const H=Math.max(c0.height,Math.ceil(last+G.fBot*k*0.5)),W=c0.width+colW;
+  const c=canvas||document.createElement('canvas');c.width=W;c.height=H;const ctx=c.getContext('2d');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.drawImage(c0,0,0);
+  const lw=Math.max(G.lw*k,1);ctx.strokeStyle='#000';ctx.lineWidth=lw;ctx.strokeRect(lw/2,lw/2,W-lw,H-lw);
+  /* rimando dal bordo destro della sezione al testo */
+  const xs=(G.L-G.fx0)*k,xq=(G.qDxExt-G.fx0)*k+0.04*k,xt=c0.width+pad;
+  st.forEach((x,i)=>{const b=blocchi[i],p=pos[i],ty=p.top+em;
+    ctx.beginPath();ctx.strokeStyle='#777';ctx.setLineDash([0.02*k,0.02*k]);ctx.moveTo(xq,p.mid);ctx.lineTo(c0.width,p.mid);ctx.lineTo(xt-pad*0.4,p.top+b.hh/2-em*0.3);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#000';ctx.textAlign='left';ctx.textBaseline='alphabetic';let yy=ty;
+    ctx.font='bold '+em+'px '+SF;b.h1.forEach(t=>{ctx.fillText(t,xt,yy);yy+=lh});ctx.font=em+'px '+SF;b.d.forEach(t=>{ctx.fillText(t,xt,yy);yy+=lh})});
+  return c}
+const vistaDesc=()=>!window.MODO_CAMPO&&S.sezVista==='descr';
+function sezCanvas(s,k){const c0=sezCanvasPulita(s,k);return vistaDesc()?drawSezDesc(c0,s,k):c0}
+function previewSez(s){const cv=$('#cv');if(!cv)return;const larga=vistaDesc()?(G.fx1-G.fx0+3.6):(G.fx1-G.fx0);const cssW=Math.min(cv.parentNode.clientWidth-28,760)||600,dpr=devicePixelRatio||1,k=cssW/larga*dpr,sz=sezSize(s,k);
+  if(vistaDesc()){const c0=document.createElement('canvas');c0.width=sz.w;c0.height=sz.h;drawSez(c0.getContext('2d'),s,k,true);drawSezDesc(c0,s,k,cv);return}
+  cv.width=sz.w;cv.height=sz.h;drawSez(cv.getContext('2d'),s,k,true)}
 
 /* ============================================================ dettatura */
 const NUMW={zero:0,un:1,uno:1,una:1,due:2,tre:3,'tré':3,quattro:4,cinque:5,sei:6,sette:7,otto:8,nove:9,dieci:10,undici:11,dodici:12,tredici:13,quattordici:14,quindici:15,sedici:16,diciassette:17,diciotto:18,diciannove:19};
@@ -748,6 +781,7 @@ function render(){
   if(!curScavo()&&S.tab!=='scavo'){m.innerHTML=`<div class="empty"><h2>Nessuno scavo</h2><p>${canEditScavo()?'Crea lo scavo con località e cantiere: trincee, sezioni e schede US si organizzano dentro lo scavo.':'Il responsabile non ha ancora creato uno scavo in questo archivio. Quando lo crea, lo trovi qui.'}</p>${canEditScavo()?'<button class="primary" data-act="goNuovoScavo">Crea lo scavo</button>':''}</div>`;return}
   if(S.view==='guida')return renderGuida();
   if(S.view==='sezione')return renderSezione();
+  if(S.view==='sezdesc')return renderSezDesc();
   if(S.view==='scheda')return renderScheda();
   if(S.view==='verifica')return renderVerifica();
   ({trincee:renderTrincee,us:renderUsList,esporta:renderEsporta,report:renderReport,scavo:renderScavo}[S.tab]||renderTrincee)();
@@ -949,13 +983,36 @@ function guidaStr(sc){const s0=S.docs['sezioni/'+GD.sezId];if(!s0){GD=null;S.vie
 }
 
 /* ---------- sezione */
+
+/* ---------- vista: la sezione con, di fianco a ogni strato, la sua descrizione */
+function renderSezDesc(){const s0=S.docs['sezioni/'+S.openSez];if(!s0){S.view=null;return render()}
+  const s={...s0,id:S.openSez},sc=curScavo().id,st=s.strati||[],tot=sezTot(s);
+  const PX=Math.max(1.2,Math.min(3,520/Math.max(1,tot*100)));
+  const righe=st.map((x,i)=>{const n=normNum(x.us),u=n&&findUs(sc,n),pv=!n&&x.pv;
+    const f=u?Object.fromEntries(CAMPI_STRATO.map(([k])=>[k,u[campoUs(k)]||''])):fOf(sc,x);
+    const tipo=u?(u.segno||'positiva'):/taglio/i.test(f.definizione||'')?'negativa':/struttura/i.test(f.definizione||'')?'struttura':'positiva';
+    const lab=n||pv||'?',descr=u?(u.breve||u.descrizione||''):pv?(x.descr||pvDescr(sc,pv)):(x.descr||'');
+    const det=[['Inorganici','geologici'],['Organici','organici'],['Artificiali','artificiali'],['Consistenza','consistenza'],['Colore','colore']].filter(([,k])=>f[k]).map(([l,k])=>`<b>${l}:</b> ${esc(f[k])}`).join(' · ');
+    const h=Math.max(64,Math.round(num(x.cm)*PX));
+    return `<div class="sd-r" data-i="${i}" style="min-height:${h}px">
+      <div class="sd-l"><span class="sd-cm">${x.cm?esc(x.cm)+' cm':'? cm'}</span><span class="sd-id ${tipo}">${esc(lab)}</span></div>
+      <div class="sd-t"><div class="sd-h">${n?'US '+esc(n):pv?'Strato '+esc(pv)+' <small class="muted">(da attribuire)</small>':'Strato senza numero'}${f.interpretazione?' — <i>'+esc(f.interpretazione)+'</i>':''}</div>
+        ${descr?`<div>${esc(descr)}</div>`:'<div class="muted">Nessuna descrizione.</div>'}${det?`<div class="small sd-d">${det}</div>`:''}${f.note?`<div class="small sd-d"><b>Note:</b> ${esc(f.note)}</div>`:''}</div></div>`}).join('');
+  $('#main').innerHTML=`<div class="stack"><div class="row"><button class="ghost" id="sdBack">← Sezione</button><span class="spacer"></span><button class="sm" id="sdPrint">Stampa / PDF</button></div>
+    <h2>${esc(sezTitle(s))}</h2>${s.note?`<p class="muted" style="margin-top:-6px">${esc(s.note)}</p>`:''}
+    <section class="panel sd">${righe||'<p class="note">Nessuno strato.</p>'}<div class="sd-tot mono">Profondità totale ${tot.toFixed(2)} m</div></section>
+    <p class="note">Tocca uno strato per modificarlo. L'altezza delle righe segue lo spessore (con un minimo per leggere il testo).</p></div>`;
+  $('#sdBack').onclick=()=>openSez(s.id);$('#sdPrint').onclick=()=>print();
+  $$('.sd-r').forEach(r=>r.onclick=()=>guidaStrato(s.id,+r.dataset.i));
+}
+
 let sezSaveT;
 function renderSezione(){
   const s0=S.docs['sezioni/'+S.openSez];if(!s0){S.view=null;return render()}
   const s={...JSON.parse(JSON.stringify(s0)),id:S.openSez},sc=curScavo(),trs=trinceeOf(sc.id);
   const save=(rebuild)=>{clearTimeout(sezSaveT);sezSaveT=setTimeout(()=>{const {id,...d}=s;put('sezioni/'+id,d);syncRels(sc.id);links()},400);$('#tot').textContent=sezTot(s).toFixed(2);previewSez(s);if(rebuild)rows();links()};
   $('#main').innerHTML=`<div class="stack">
-    <div class="row"><button class="ghost" data-act="back">← Trincee</button><h2 id="sTitle">${esc(sezTitle(s))}</h2><span class="spacer"></span>${s.foto&&S.docs['foto/'+s.foto]?`<button class="sm" data-act="vediFoto" data-id="${esc(s.foto)}">Vedi la pagina del quaderno</button>`:''}</div>
+    <div class="row"><button class="ghost" data-act="back">← Trincee</button><h2 id="sTitle">${esc(sezTitle(s))}</h2><span class="spacer"></span><button class="sm accent2" id="vSezDesc">Sezione + descrizioni</button>${s.foto&&S.docs['foto/'+s.foto]?`<button class="sm" data-act="vediFoto" data-id="${esc(s.foto)}">Vedi la pagina del quaderno</button>`:''}</div>
     ${(s.dubbi&&s.dubbi.length)?`<div class="panel" style="border-color:var(--warn)"><b>Da verificare</b><ul style="margin:0">${s.dubbi.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div><button class="sm" id="dubOk">Verificato</button></div></div>`:''}
     <div class="two">
       <div class="stack">
@@ -985,7 +1042,9 @@ function renderSezione(){
       <div class="stack">
         <div class="sheet"><canvas id="cv"></canvas></div>
         <section class="panel">
-          <div class="row"><div class="seg" id="fmt">${['png','jpg','pdf'].map(f=>`<button data-f="${f}" aria-pressed="${S.fmt===f}">${f.toUpperCase()}</button>`).join('')}</div>
+          <div class="row"><div class="seg solo-completa" id="vista"><button data-v="pulita" aria-pressed="${S.sezVista!=='descr'}">Solo sezione</button><button data-v="descr" aria-pressed="${S.sezVista==='descr'}">Sezione + descrizioni</button></div></div>
+          <div class="row"><div class="seg solo-completa" id="vista"><button data-v="pulita" aria-pressed="${S.sezVista!=='descr'}">Solo sezione</button><button data-v="descr" aria-pressed="${S.sezVista==='descr'}">Sezione + descrizioni</button></div></div>
+      <div class="row"><div class="seg" id="fmt">${['png','jpg','pdf'].map(f=>`<button data-f="${f}" aria-pressed="${S.fmt===f}">${f.toUpperCase()}</button>`).join('')}</div>
             <button class="primary" id="dl">Scarica</button><button id="drv">Salva nella cartella dello scavo</button></div>
           <span class="msg" id="sMsg"></span>
           <div class="row"><span class="spacer"></span><button class="sm danger" id="delSez">Elimina sezione</button></div>
@@ -1072,12 +1131,14 @@ function renderSezione(){
   $('#sTr').onchange=e=>{s.trincea=e.target.value;$('#sTitle').textContent=sezTitle(s);save(false)};
   $('#sNum').oninput=e=>{s.numero=e.target.value.trim();$('#sTitle').textContent=sezTitle(s);save(false)};
   $('#sPoz').oninput=e=>{s.pozzetto=e.target.value.trim().toUpperCase();$('#sTitle').textContent=sezTitle(s);save(false)};
+  $('#vSezDesc').onclick=()=>{clearTimeout(sezSaveT);const {id,...d}=s;put('sezioni/'+id,d);S.view='sezdesc';render();scrollTo(0,0)};
   $('#addStrato').onclick=()=>{s.strati.push({us:'',cm:''});save(true);const e=$('#sus'+(s.strati.length-1));if(e)e.focus()};
   const da=$('#dettA');da.onkeyup=da.onchange=da.onblur=()=>da.oninput();da.oninput=()=>{const r=interpretaDettato(da.value);$('#dettAPrev').innerHTML=dettPreview(r);$('#dettAGo').disabled=!r.strati.length};
   $('#dettAGo').onclick=()=>{const r=interpretaDettato(da.value);if(!r.strati.length)return;s.strati=s.strati.filter(x=>x.us||x.cm).concat(takeStrati(sc.id,r.strati));
     if(r.avvisi.length)s.dubbi=[...(s.dubbi||[]),...r.avvisi];da.value='';$('#dettAPrev').innerHTML='';$('#dettAGo').disabled=true;save(true)};
   const ok=$('#dubOk');if(ok)ok.onclick=()=>{s.dubbi=[];const {id,...d}=s;put('sezioni/'+id,d);render()};
   $$('#fmt button').forEach(b=>b.onclick=()=>{S.fmt=b.dataset.f;persist();$$('#fmt button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
+  $$('#vista button').forEach(b=>b.onclick=()=>{S.sezVista=b.dataset.v;persist();$$('#vista button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));const so=S.view==='sezione'&&S.docs['sezioni/'+S.openSez];if(so)previewSez({...so,id:S.openSez})});
   const msg=(t,e)=>{const m=$('#sMsg');m.textContent=t;m.className='msg'+(e?' err':'')};
   $('#dl').onclick=async()=>{try{const [n,b]=await sezFile(s,S.fmt);await offerFile(n,b,'SEZIONI')}catch(e){msg(e.message,true)}};
   $('#drv').onclick=async()=>{msg('Salvo…');try{const [n,b]=await sezFile(s,S.fmt);const j=await toDrive(sc,'Sezioni',n,b);msg('Salvata in '+j.cartella+': '+n)}catch(e){msg(e.message,true)}};
@@ -1272,6 +1333,7 @@ function renderEsporta(){
       <span class="msg" id="mDat"></span></section>
     </div></div>`;
   $$('#fmt button').forEach(b=>b.onclick=()=>{S.fmt=b.dataset.f;persist();$$('#fmt button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
+  $$('#vista button').forEach(b=>b.onclick=()=>{S.sezVista=b.dataset.v;persist();$$('#vista button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));const so=S.view==='sezione'&&S.docs['sezioni/'+S.openSez];if(so)previewSez({...so,id:S.openSez})});
   fsBind();
   $('#eTr').onchange=e=>{S.eTr=e.target.value;renderEsporta()};
   const say=(id,t,e)=>{const m=$('#'+id);m.innerHTML=t;m.className='msg'+(e?' err':'')};
