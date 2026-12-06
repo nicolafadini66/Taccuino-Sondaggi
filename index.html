@@ -17,7 +17,7 @@ window.MODO_CAMPO=(m==='campo');if(window.MODO_CAMPO)document.documentElement.cl
 <meta name="theme-color" content="#1F3A8A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=Jost:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<script>window.TS_VER="3.5";window.TS_BUILD="06/12/2026 11:00";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
+<script>window.TS_VER="4.0";window.TS_BUILD="06/12/2026 12:00";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
 <style>
 /* Layout: blocco note da trincea — testata blu cobalto con scavo e stato, quattro schede (Trincee, US, Esporta, Scavo), contenuti a pannelli; una colonna sul telefono, due sul tablet orizzontale */
 :root{
@@ -126,7 +126,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--focus);outline:none;b
 .combo>.pk{border-left:0;border-top-left-radius:0;border-bottom-left-radius:0;padding:0 12px;min-width:44px;justify-content:center;color:var(--muted);background:var(--sunk)}
 .combo>.pk[aria-expanded="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .usPick .chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-.resto{background:#fff4d6;border:1px solid var(--warn);border-radius:var(--r);padding:8px;margin-bottom:8px}@media (prefers-color-scheme:dark){.resto{background:transparent}}
+.resto{background:#f5b400;color:#111;border-radius:var(--r);padding:8px;margin-bottom:8px}.resto .note{color:#111}.resto button{background:#fff;color:#111;border-color:#111}.resto button.primary{background:#111;color:#fff}
+.pvIn,.pvIn:focus{background:#f5b400!important;color:#111!important;-webkit-text-fill-color:#111;font-weight:700;border-color:#b07f00!important}.pvIn::placeholder{color:#333}
+.gBar{position:sticky;bottom:0;z-index:5;display:flex;gap:8px;padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));background:var(--paper)}.gBar button{flex:1;min-height:56px;font-size:17px}
+#gCm,#gId{min-height:52px;font-size:20px}
 .dettTg{justify-self:start;margin:-2px 0 4px 36px;font-size:13px}.dettStr{margin:0 0 10px 36px;padding:10px;background:var(--sunk)}@media (max-width:720px){.dettTg,.dettStr{margin-left:0}}
 .usPick{display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:var(--sunk);border:1px solid var(--line);border-radius:var(--r)}
 table.us.mini{min-width:520px;font-size:14px}
@@ -743,6 +746,7 @@ function render(){
   renderTabs();
   const m=$('#main');
   if(!curScavo()&&S.tab!=='scavo'){m.innerHTML=`<div class="empty"><h2>Nessuno scavo</h2><p>${canEditScavo()?'Crea lo scavo con località e cantiere: trincee, sezioni e schede US si organizzano dentro lo scavo.':'Il responsabile non ha ancora creato uno scavo in questo archivio. Quando lo crea, lo trovi qui.'}</p>${canEditScavo()?'<button class="primary" data-act="goNuovoScavo">Crea lo scavo</button>':''}</div>`;return}
+  if(S.view==='guida')return renderGuida();
   if(S.view==='sezione')return renderSezione();
   if(S.view==='scheda')return renderScheda();
   if(S.view==='verifica')return renderVerifica();
@@ -785,15 +789,17 @@ function pvPanel(sc){const ls=pvLettere(sc.id);if(!ls.length)return'';const nx=n
 function renderTrincee(){
   const sc=curScavo(),trs=trinceeOf(sc.id);
   $('#main').innerHTML=`<div class="stack">
-    <section class="panel lead">
-      <h3>Detta una sezione</h3>
+    <section class="panel lead"><h3>Nuova sezione</h3>
+      <p class="note">Prima la sezione (trincea, numero, pozzetto), poi uno strato alla volta: lettera o numero, spessore, descrizione e le caselle.</p>
+      <div class="row"><button class="primary" data-act="guida">+ Nuova sezione</button></div></section>
+    <details class="panel"><summary><b>Oppure detta tutta la sezione</b></summary>
       <p class="note">Tocca il campo e usa il microfono della tastiera: «Trincea 4 sezione 1, US 1 altezza 70 centimetri, US 2 altezza 30 centimetri, US 5 altezza 15 centimetri». La larghezza è sempre 3 m e il totale si calcola da solo. Per una descrizione: «… 15 centimetri descrizione argilla limosa».</p>
       <textarea id="dett" rows="3" placeholder="Trincea 4 sezione 1, US 1 altezza 70 centimetri, US 2 altezza 30 centimetri…"></textarea>
       <div class="dprev" id="dettPrev"></div>
       <div class="row"><button class="primary" id="dettGo" disabled>Crea la sezione</button><span class="msg" id="dettMsg"></span></div>
       <p class="note solo-campo">Con un nome e il pozzetto: «Trincea fogne bianche sezione 1 pozzetto 3». Senza numero di US: «strato A 40 centimetri limo bruno con carboni».</p>
-      <p class="note solo-completa">Anche con un nome e il pozzetto: «Trincea fogne bianche sezione 1 pozzetto 3, …». Se non sai ancora il numero di US usa una lettera: «strato A 40 centimetri limo sabbioso bruno compatto con carboni». Spessore e altezza vanno bene tutti e due; quello che dici prima o dopo la misura è la descrizione. Ridicendo «strato A» senza descrizione vale quella già dettata; «US 1» prende la descrizione della scheda US 1.</p>
-    </section>
+      <p class="note solo-completa" style="display:none"> «Trincea fogne bianche sezione 1 pozzetto 3, …». Se non sai ancora il numero di US usa una lettera: «strato A 40 centimetri limo sabbioso bruno compatto con carboni». </p>
+    </details>
     ${pvPanel(sc)}
     ${fotoPanel(sc)}
     <div class="row"><h2>Trincee e sondaggi</h2><span class="spacer"></span>
@@ -825,6 +831,123 @@ function newSezione(trId,numero,strati,dubbi,pozzetto){
 }
 function openSez(id){S.view='sezione';S.openSez=id;S.tab='trincee';render();scrollTo(0,0)}
 
+
+/* ============================================================ inserimento guidato: prima la sezione, poi uno strato alla volta */
+let GD=null;
+const ORDINE_GUIDA=[['geologici','Componenti inorganiche',12],['organici','Componenti organiche',12],['artificiali','Componenti artificiali',12],
+  ['consistenza','Consistenza',6],['colore','Colore',6],['interpretazione','Interpretazione',12],['definizione','Definizione',6],['note','Note',12]];
+function lettereUsate(sc){const l=new Set(pvLettere(sc));sezioniScavo(sc).forEach(o=>(o.strati||[]).forEach(y=>{if(y.pv)l.add(y.pv)}));return l}
+const nuovaLettera=sc=>{const u=lettereUsate(sc);for(let k=0;k<26;k++){const c=String.fromCharCode(65+k);if(!u.has(c))return c}return 'Z'};
+const nextSezNum=trId=>String(Math.max(0,...sezioniOf(trId).map(x=>parseInt(x.numero)||0))+1);
+function apriGuida(o){GD={fase:'sez',...o};S.view='guida';S.tab='trincee';render();scrollTo(0,0)}
+function guidaStrato(sezId,idx){GD={fase:'strato',sezId,idx:idx==null?null:idx};S.view='guida';S.tab='trincee';render();scrollTo(0,0)}
+function renderGuida(){const sc=curScavo();if(!GD){S.view=null;return render()}
+  if(GD.fase==='sez')return guidaSez(sc);return guidaStr(sc)}
+function guidaSez(sc){const trs=trinceeOf(sc.id),tr=GD.trId||'';
+  $('#main').innerHTML=`<div class="stack"><div class="row"><button class="ghost" data-act="back">← Trincee</button><h2>Nuova sezione</h2></div>
+    <section class="panel lead"><div class="grid12">
+      <label class="f c12"><span>Trincea / sondaggio</span><select id="gTr"><option value="">— nuova trincea —</option>${trs.map(t=>`<option value="${esc(t.id)}" ${t.id===tr?'selected':''}>${esc(trLabel(t))}</option>`).join('')}</select></label>
+      <div class="c12 row" id="gNuova" ${tr?'hidden':''} style="gap:8px"><select id="gTipo" style="width:auto"><option>TRINCEA</option><option>SONDAGGIO</option><option>SAGGIO</option></select>
+        <input id="gNome" placeholder="numero o nome (es. 4, fogne bianche)" style="flex:1;min-width:160px"></div>
+      <label class="f c4"><span>Sezione n.</span><input id="gNum" inputmode="numeric" value="${esc(tr?nextSezNum(tr):'1')}"></label>
+      <label class="f c4"><span>Pozzetto <small>(se c'è)</small></span><input id="gPoz" autocapitalize="characters"></label>
+      <label class="f c12"><span>Altre caratteristiche <small>(posizione, parete, orientamento…)</small></span><input id="gNote" placeholder="es. parete nord, presso civico 12"></label>
+    </div>
+    <div class="row"><button class="primary" id="gAvanti">Avanti: primo strato →</button><span class="msg" id="gMsg"></span></div></section></div>`;
+  $('#gTr').onchange=e=>{const v=e.target.value;$('#gNuova').hidden=!!v;$('#gNum').value=v?nextSezNum(v):'1'};
+  $('#gAvanti').onclick=()=>{let trId=$('#gTr').value;
+    if(!trId){const nome=$('#gNome').value.trim(),tipo=$('#gTipo').value;if(!nome){$('#gMsg').textContent='Scrivi il numero o il nome della trincea.';$('#gMsg').className='msg err';return}
+      const n=/^\d+[a-z]?$/i.test(nome)?normNum(nome):nome[0].toUpperCase()+nome.slice(1);
+      const t0=trinceeOf(sc.id).find(x=>x.tipo===tipo&&normNum(x.numero)===normNum(n));if(t0)trId=t0.id;else{trId=uid('t');put('trincee/'+trId,{scavo:sc.id,tipo,numero:n})}}
+    let num=$('#gNum').value.trim();if(num&&sezioniOf(trId).some(x=>normNum(x.numero)===normNum(num))){toast(`La sezione ${num} c'è già: uso il primo numero libero.`,5000);num=''}
+    const sz=newSezione(trId,num,[],[],$('#gPoz').value.trim().toUpperCase());
+    const nt=$('#gNote').value.trim();if(nt){const {id,...d}=S.docs['sezioni/'+sz.id]?{id:sz.id,...S.docs['sezioni/'+sz.id]}:sz;put('sezioni/'+sz.id,{...d,note:nt})}
+    GD={fase:'strato',sezId:sz.id,idx:null};render();scrollTo(0,0)};
+}
+/* valori già dati a una lettera o a una US: l'unità risulta già descritta, sempre uguale */
+function datiUnita(sc,kind,id){if(kind==='us'){const u=findUs(sc,id);const f={};CAMPI_STRATO.forEach(([k])=>f[k]=u?u[campoUs(k)]||'':'');
+    if(!u){const y=sezioniScavo(sc).flatMap(o=>o.strati||[]).find(y=>normNum(y.us)===id&&(y.f||y.descr));if(y){Object.assign(f,y.f||{});return{f,descr:y.descr||''}}}
+    return{f,descr:u?u.breve||'':''}}
+  return{f:{...(pvF(sc,id)||{})},descr:pvDescr(sc,id)}}
+function guidaStr(sc){const s0=S.docs['sezioni/'+GD.sezId];if(!s0){GD=null;S.view=null;return render()}
+  const sez={...s0,id:GD.sezId},n=(GD.idx==null?(sez.strati||[]).length:GD.idx)+1,x0=GD.idx==null?null:sez.strati[GD.idx];
+  const lett=[...lettereUsate(sc.id)].sort(),nums=[...new Set([...usOf(sc.id).map(u=>normNum(u.numero)),...sezioniScavo(sc.id).flatMap(o=>(o.strati||[]).map(y=>normNum(y.us)))].filter(Boolean))].sort(numSort);
+  const nL=nuovaLettera(sc.id),nN=nextUsNum(sc.id);
+  const sel0=x0?(normNum(x0.us)?'us:'+normNum(x0.us):x0.pv?'pv:'+x0.pv:''):'newpv';
+  const descr=(k,v)=>{const u=k==='us'&&findUs(sc.id,v);return u&&(u.breve||u.definizione)?' — '+(u.breve||u.definizione).slice(0,40):k==='pv'&&pvDescr(sc.id,v)?' — '+pvDescr(sc.id,v).slice(0,40):''};
+  $('#main').innerHTML=`<div class="stack"><div class="row"><button class="ghost" id="gChiudi">← ${esc(sezTitle(sez))}</button></div>
+    <h2>Strato ${n}${(sez.strati||[]).length&&GD.idx==null?` <small class="muted">(sotto ${esc((sez.strati||[]).map(y=>normNum(y.us)||y.pv||'?').join(', '))})</small>`:''}</h2>
+    <section class="panel lead"><div class="grid12">
+      <label class="f c8"><span>Strato</span><select id="gId">
+        <optgroup label="Nuovo"><option value="newpv">Nuova lettera: ${esc(nL)}</option><option value="newus">Nuovo numero di US: ${esc(nN)}</option></optgroup>
+        ${lett.length?`<optgroup label="Lettere già date">${lett.map(l=>`<option value="pv:${esc(l)}">Strato ${esc(l)}${esc(descr('pv',l))}</option>`).join('')}</optgroup>`:''}
+        ${nums.length?`<optgroup label="US già numerate">${nums.map(v=>`<option value="us:${esc(v)}">US ${esc(v)}${esc(descr('us',v))}</option>`).join('')}</optgroup>`:''}
+      </select></label>
+      <label class="f c4" id="gNnBox" hidden><span>N. US</span><input id="gNn" value="${esc(nN)}" autocapitalize="characters"></label>
+      <label class="f c4"><span>Spessore cm</span><input id="gCm" inputmode="decimal" value="${esc(x0?x0.cm:'')}"></label>
+      <p class="note c12" id="gGia" hidden>Unità già descritta: i campi sono quelli già compilati. Se li cambi, cambiano anche nelle altre sezioni.</p>
+      <label class="f c12"><span>Descrizione <small>(scrivi o detta; poi «Distribuisci nelle caselle»)</small></span><textarea id="gDescr" rows="3" placeholder="es. limo argilloso bruno, compatto, con frustoli carboniosi e frammenti laterizi; arativo romano"></textarea></label>
+      <div class="c12 row"><button class="sm accent2" id="gDistr">Distribuisci nelle caselle ↓</button><span class="msg" id="gDmsg"></span></div>
+      <div class="c12" id="gRev"></div>
+      <div class="c12" id="gResto"></div>
+      ${ORDINE_GUIDA.map(([k,l,sp])=>k==='note'?`<label class="f c12"><span>${l}</span><textarea rows="2" data-gf="note"></textarea></label>`
+        :`<div class="f c${sp}"><span>${l}${MULTI.has(k)?' <small>(più voci)</small>':''}</span>${pickHtml('g_'+k,`<input data-gf="${k}" autocomplete="off">`)}<div class="simili" data-gsim="${k}"></div></div>`).join('')}
+    </div>
+    <p class="note">Di corsa? Basta lettera, spessore e descrizione: salvando, le caselle vuote si riempiono da sole con quello che l'app capisce (lo controlli dopo).</p></section>
+    <div class="gBar"><button class="primary" id="gSucc">Salva · strato successivo</button><button id="gFine">Salva e chiudi</button></div></div>`;
+  const gId=$('#gId');gId.value=sel0||'newpv';if(!gId.value)gId.value='newpv';
+  const inp=k=>$(`[data-gf="${k}"]`);
+  const carica=()=>{const v=gId.value;$('#gNnBox').hidden=v!=='newus';let d={f:{},descr:''};
+    if(v.startsWith('pv:'))d=datiUnita(sc.id,'pv',v.slice(3));else if(v.startsWith('us:'))d=datiUnita(sc.id,'us',v.slice(3));
+    $('#gGia').hidden=!(v.startsWith('pv:')||v.startsWith('us:'))||!(d.descr||Object.values(d.f).some(Boolean));
+    $('#gDescr').value=d.descr||'';ORDINE_GUIDA.forEach(([k])=>inp(k).value=d.f[k]||'');$('#gResto').innerHTML='';GD.resto=[...(d.f._resto||[])];resto()};
+  const resto=()=>{const r=GD.resto||[];$('#gResto').innerHTML=r.length?`<div class="resto"><b>Non riconosciuto tra le voci</b> <span class="note">(se serve, aggiungilo alle note)</span>
+      <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${r.map((t,j)=>`<button type="button" class="sm" data-gr="${j}">＋ Note: «${esc(t)}»</button>`).join('')}
+      ${r.length>1?'<button type="button" class="sm primary" data-gr="tutto">Aggiungi tutto a note</button>':''}<button type="button" class="sm ghost" data-gr="no">Ignora</button></div></div>`:'';
+    $$('[data-gr]').forEach(b=>b.onclick=()=>{const j=b.dataset.gr,r0=GD.resto,prese=j==='tutto'?r0:j==='no'?[]:[r0[+j]];
+      GD.resto=j==='tutto'||j==='no'?[]:r0.filter((_,q)=>q!==+j);if(prese.length){const nt=inp('note');nt.value=[nt.value.trim(),...prese].filter(Boolean).join('; ')}resto()})};
+  gId.onchange=()=>{carica();setTimeout(()=>$('#gCm').focus(),50)};carica();
+  if(x0&&x0.cm)$('#gCm').value=x0.cm;
+  /* come nel Taccuino di scavo: le voci capite si spuntano e si correggono prima di andare nelle caselle */
+  $('#gDistr').onclick=async()=>{const t=$('#gDescr').value.trim();if(!t)return;const m=$('#gDmsg');m.className='msg';
+    const keys=ORDINE_GUIDA.map(([k])=>k).filter(k=>k!=='note'),lists=Object.fromEntries(keys.map(k=>[k,listaStrato(k,sc.id)]));let x=null,fonte='sul dispositivo';
+    if(API.ai&&navigator.onLine){m.innerHTML='<span class="spin"></span>Leggo la descrizione…';
+      try{x=await api('estraiDescrizione',{testo:t,voci:Object.fromEntries(Object.entries(lists).map(([k,v])=>[k,v.slice(0,60)]))});fonte='con Claude'}catch(e){x=null}}
+    const loc=campiDaDescr(sc.id,t)||{};x={...loc,...(x||{})};if(x.definizione&&!DEF_STRATO.includes(String(x.definizione).toLowerCase())&&!listaStrato('definizione',sc.id).includes(x.definizione))delete x.definizione;
+    const LAB=Object.fromEntries(ORDINE_GUIDA.map(([k,l])=>[k,l]));const rows=[];
+    keys.forEach(k=>{const v=String(x[k]||'').trim();if(!v)return;const cur=inp(k).value.trim();if(norm(cur)===norm(v))return;rows.push({k,lab:LAB[k],v,cur,on:!cur||MULTI.has(k)})});
+    GD.resto=restoDescr(t,Object.fromEntries(keys.map(k=>[k,x[k]||'']).filter(([,v])=>v)));resto();
+    if(!rows.length){m.textContent='Nessuna voce nuova riconosciuta: compila le caselle qui sotto.';$('#gRev').innerHTML='';return}
+    m.textContent=`Capite ${rows.length} voci (${fonte}): spunta quelle giuste e correggile se serve.`;
+    $('#gRev').innerHTML=`<div class="derived">${rows.map((w,i)=>`<label class="qrow"><input type="checkbox" data-q="${i}" ${w.on?'checked':''}>
+      <span class="ql">${esc(w.lab)}</span><input class="qv" data-qv="${i}" value="${esc(w.v)}">${w.cur?`<span class="qc">ora: ${esc(w.cur)}${MULTI.has(w.k)?' (si aggiunge)':' (verrà sostituito)'}</span>`:''}</label>`).join('')}
+      <div class="row"><button class="primary sm" id="qOk">Inserisci le voci spuntate</button><button class="sm" id="qNo">Annulla</button></div></div>`;
+    $('#qNo').onclick=()=>{$('#gRev').innerHTML='';m.textContent=''};
+    $('#qOk').onclick=()=>{let n=0;rows.forEach((w,i)=>{if(!$(`[data-q="${i}"]`).checked)return;const v=$(`[data-qv="${i}"]`).value.trim();if(!v)return;const e=inp(w.k);
+        if(MULTI.has(w.k)){const l=tk(e.value);tk(v).forEach(z=>{if(!l.some(q=>norm(q)===norm(z)))l.push(z)});e.value=l.join(', ')}else e.value=v;n++});
+      $('#gRev').innerHTML='';m.textContent=n?`Inserite ${n} voci: controlla le caselle qui sotto.`:'Nessuna voce inserita.'}};
+  bindPick($('#main'),k=>listaStrato(k.replace(/^g_/,''),sc.id),{has:k=>MULTI.has(k.replace(/^g_/,''))});
+  $$('[data-gf]').forEach(e=>{const k=e.dataset.gf,sim=$(`[data-gsim="${k}"]`);if(!sim)return;e.addEventListener('input',()=>{const v=vociSimili(e.value,listaStrato(k,sc.id),MULTI.has(k));
+    sim.innerHTML=v.map(o=>`<button type="button" class="sm" data-da="${esc(o.da)}" data-a="${esc(o.a)}">«${esc(o.da)}» → ${esc(o.a)}?</button>`).join('');
+    sim.querySelectorAll('button').forEach(b=>b.onclick=()=>{e.value=MULTI.has(k)?tk(e.value).map(t=>t===b.dataset.da?b.dataset.a:t).join(', '):b.dataset.a;e.dispatchEvent(new Event('input'))})})});
+  const salva=()=>{const v=gId.value,cm=$('#gCm').value.trim().replace(',','.');let kind,id;
+    if(v==='newpv'){kind='pv';id=nuovaLettera(sc.id)}else if(v==='newus'){kind='us';id=normNum($('#gNn').value);if(!id){toast('Scrivi il numero della US.');return false}}
+    else{kind=v.slice(0,2);id=v.slice(3)}
+    const f={};ORDINE_GUIDA.forEach(([k])=>f[k]=inp(k).value.trim());
+    const dt=$('#gDescr').value.trim();if(dt&&ORDINE_GUIDA.every(([k])=>k==='note'||!f[k])){const a=campiDaDescr(sc.id,dt)||{};ORDINE_GUIDA.forEach(([k])=>{if(k!=='note'&&a[k])f[k]=a[k]});if(!(GD.resto||[]).length&&a._resto)GD.resto=a._resto}
+    const de=dt||breveDa(f);
+    const cur={...S.docs['sezioni/'+GD.sezId]},st=[...(cur.strati||[])],x=kind==='us'?{us:id,cm}:{us:'',pv:id,cm};
+    if(GD.idx==null)st.push(x);else st[GD.idx]=x;put('sezioni/'+GD.sezId,{...cur,strati:st});
+    if(kind==='us'){let u=findUs(sc.id,id);if(!u){newUsRec(sc.id,id,{});u=findUs(sc.id,id)}
+      CAMPI_STRATO.forEach(([k])=>{if(f[k]!==undefined)u[campoUs(k)]=f[k]});if(de)u.breve=de;if(u.descAuto!==false)u.descrizione=composeDesc({...u,tipo:'US'});saveUs(u)}
+    else{const ff={...f};if((GD.resto||[]).length)ff._resto=GD.resto;
+      sezioniScavo(sc.id).forEach(o=>{if(!(o.strati||[]).some(y=>y.pv===id&&!normNum(y.us)))return;const {id:oid,...dd}=o;dd.strati=dd.strati.map(y=>y.pv===id&&!normNum(y.us)?{...y,f:{...ff},descr:de}:y);put('sezioni/'+oid,dd)})}
+    syncRels(sc.id);return true};
+  $('#gSucc').onclick=()=>{if(!salva())return;toast('Strato salvato.');GD={fase:'strato',sezId:GD.sezId,idx:null};render();scrollTo(0,0)};
+  $('#gFine').onclick=()=>{if(!salva())return;const id=GD.sezId;GD=null;openSez(id)};
+  $('#gChiudi').onclick=()=>{const id=GD.sezId;GD=null;openSez(id)};
+}
+
 /* ---------- sezione */
 let sezSaveT;
 function renderSezione(){
@@ -845,7 +968,7 @@ function renderSezione(){
           <div class="shdr"><span></span><span>US</span><span>Spess. cm</span><span>Descrizione della US (si scrive una volta sola)</span><span></span></div>
           <div class="strati" id="strati"></div>
           <datalist id="dlUs"></datalist>
-          <div class="row"><button class="sm" id="addStrato">+ Strato</button><span class="spacer"></span><span class="mono small">Profondità totale <b id="tot">${sezTot(s).toFixed(2)}</b> m</span></div>
+          <div class="row"><button class="sm primary" data-act="guidaStr">+ Strato (guidato)</button><button class="sm" id="addStrato">+ Riga vuota</button><span class="spacer"></span><span class="mono small">Profondità totale <b id="tot">${sezTot(s).toFixed(2)}</b> m</span></div>
           <label class="f"><span>Aggiungi dettando <small>(gli strati vanno in fondo)</small></span><textarea id="dettA" rows="2" placeholder="US 6 altezza 20 centimetri… oppure strato A 20 centimetri limo bruno…"></textarea></label>
           ${s.strati.some(x=>x.pv&&!normNum(x.us))?'<p class="note">Gli strati con la lettera (sfondo giallo) sono provvisori: scrivi o scegli nel campo il numero di US e vale per tutte le sezioni con quella lettera. Lo trovi anche in «Strati da attribuire» nella pagina Trincee.</p>':''}
           <div class="dprev" id="dettAPrev"></div>
@@ -874,7 +997,7 @@ function renderSezione(){
   function rows(){const box=$('#strati');box.innerHTML='';const dl=$('#dlStrato');if(dl)dl.remove();
     s.strati.forEach((x,i)=>{const r=document.createElement('div');r.className='strato';
       r.innerHTML=`<div class="mv"><button aria-label="Sposta su" ${i?'':'disabled'}>▲</button><button aria-label="Sposta giù" ${i<s.strati.length-1?'':'disabled'}>▼</button></div>
-        <div class="uscell"><input placeholder="US" value="${esc(normNum(x.us)?x.us:(x.pv||''))}" id="sus${i}" list="dlUs" autocapitalize="characters" ${x.pv&&!normNum(x.us)?'style="background:#fff4d6" title="Strato provvisorio: scrivi o scegli il numero di US"':''}><button class="pk" aria-label="Scegli la US dall'elenco" aria-expanded="false">▾</button></div>
+        <div class="uscell"><input placeholder="US" value="${esc(normNum(x.us)?x.us:(x.pv||''))}" id="sus${i}" list="dlUs" autocapitalize="characters" ${x.pv&&!normNum(x.us)?'class="pvIn" title="Strato provvisorio: scrivi o scegli il numero di US"':''}><button class="pk" aria-label="Scegli la US dall'elenco" aria-expanded="false">▾</button></div>
         <input class="num" placeholder="cm" inputmode="decimal" value="${esc(x.cm)}" id="scm${i}">
         <input class="d" placeholder="${x.pv&&!normNum(x.us)?'Descrizione dello strato '+esc(x.pv):x.us?'Descrizione della US '+esc(x.us):'Descrizione della US'}" value="${esc(x.pv&&!normNum(x.us)?(x.descr||pvDescr(sc.id,x.pv)):(usBreve(sc.id,x.us)||x.descr||''))}" id="sde${i}"><button class="x" aria-label="Elimina strato">✕</button>`;
       const pick=document.createElement('div');pick.className='usPick';pick.hidden=true;
@@ -925,7 +1048,7 @@ function renderSezione(){
           prese=j==='tutto'?r0:j==='no'?[]:[r0[+j]],resta=j==='tutto'||j==='no'?[]:r0.filter((_,q)=>q!==+j);
           if(prese.length){const nt=det.querySelector('[data-cf="note"]'),v=[nt.value.trim(),...prese].filter(Boolean).join('; ');nt.value=v;setCampo(sc.id,s,x,'note',v)}
           setCampo(sc.id,s,x,'_resto',resta.length?resta:'');apertiStr.add(i);save(true)});
-      tg.onclick=()=>{if(apertiStr.has(i))apertiStr.delete(i);else apertiStr.add(i);det.hidden=!apertiStr.has(i);tg.setAttribute('aria-expanded',String(!det.hidden));tg.textContent=(det.hidden?'▸ ':'▾ ')+tg.textContent.slice(2)};
+      tg.onclick=()=>{clearTimeout(sezSaveT);const {id,...d}=s;put('sezioni/'+id,d);guidaStrato(s.id,i)};tg.textContent='✎ '+tg.textContent.slice(2);
       bindPick(det,k=>listaStrato(k.replace(/^c\d+_/,''),sc.id),{has:k=>MULTI.has(k.replace(/^c\d+_/,''))});
       det.querySelectorAll('[data-cf]').forEach(inp=>{const k=inp.dataset.cf,sim=det.querySelector(`[data-csim="${k}"]`);
         inp.addEventListener('input',()=>{setCampo(sc.id,s,x,k,inp.value.trim());const nd=normNum(x.us)?usBreve(sc.id,x.us):(x.descr||'');if(nd&&de.value!==nd&&document.activeElement!==de)de.value=nd;save(false);
@@ -1565,7 +1688,9 @@ const ACT={
   nuovaTrincea(){const sc=curScavo(),tipo=$('#ntTipo').value,n=normNum($('#ntNum').value);if(!n)return toast('Scrivi il numero della trincea.');
     if(trinceeOf(sc.id).some(t=>t.tipo===tipo&&normNum(t.numero)===n))return toast(`${tipo} ${n} esiste già.`);put('trincee/'+uid('t'),{scavo:sc.id,tipo,numero:n});render()},
   delTrincea(d){remove('trincee/'+d.id);render()},
-  nuovaSez(d){const s=newSezione(d.id);openSez(s.id)},
+  nuovaSez(d){apriGuida({trId:d.id})},
+  guida(){apriGuida({})},
+  guidaStr(d){guidaStrato(S.openSez,d.i==null||d.i===''?null:+d.i)},
   apriSez(d){openSez(d.id)},
   back(){S.view=null;S.tab='trincee';render()},
   backUs(){S.view=null;S.tab='us';render()},
