@@ -17,7 +17,7 @@ window.MODO_CAMPO=(m==='campo');if(window.MODO_CAMPO)document.documentElement.cl
 <meta name="theme-color" content="#1F3A8A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=Jost:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<script>window.TS_VER="3.4";window.TS_BUILD="06/12/2026 11:00";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
+<script>window.TS_VER="3.5";window.TS_BUILD="06/12/2026 11:00";window.TS_ARCHIVIO="https://script.google.com/macros/s/AKfycbzJJWw3SdEXCEeQSdqbWqfBeIXuJ821r-CLaHYjGJTG-nQ7LV3-XyaDqXzkXKCMnPZT/exec";</script>
 <style>
 /* Layout: blocco note da trincea — testata blu cobalto con scavo e stato, quattro schede (Trincee, US, Esporta, Scavo), contenuti a pannelli; una colonna sul telefono, due sul tablet orizzontale */
 :root{
@@ -126,6 +126,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--focus);outline:none;b
 .combo>.pk{border-left:0;border-top-left-radius:0;border-bottom-left-radius:0;padding:0 12px;min-width:44px;justify-content:center;color:var(--muted);background:var(--sunk)}
 .combo>.pk[aria-expanded="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .usPick .chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.resto{background:#fff4d6;border:1px solid var(--warn);border-radius:var(--r);padding:8px;margin-bottom:8px}@media (prefers-color-scheme:dark){.resto{background:transparent}}
 .dettTg{justify-self:start;margin:-2px 0 4px 36px;font-size:13px}.dettStr{margin:0 0 10px 36px;padding:10px;background:var(--sunk)}@media (max-width:720px){.dettTg,.dettStr{margin-left:0}}
 .usPick{display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:var(--sunk);border:1px solid var(--line);border-radius:var(--r)}
 table.us.mini{min-width:520px;font-size:14px}
@@ -374,7 +375,22 @@ function campiDaDescr(sc,descr){if(!descr||typeof localExtract!=='function')retu
   const e=localExtract(descr,'US',lists),f={};['definizione','geologici','organici','artificiali','colore','consistenza'].forEach(k=>{if(e[k])f[k]=e[k]});
   const dn=norm(descr),it=listaStrato('interpretazione',sc).slice().sort((a,b)=>b.length-a.length).find(v=>dn.includes(norm(v)));if(it)f.interpretazione=it;
   if(!f.definizione&&it)f.definizione='strato';
+  const resto=restoDescr(descr,f);if(resto.length)f._resto=resto;
   return Object.keys(f).length?f:null}
+/* le parti della descrizione che non corrispondono a nessuna voce riconosciuta: si possono aggiungere alle note */
+const PAROLE_VUOTE=new Set(['con','e','ed','di','del','della','dei','delle','a','al','alla','in','nel','nella','da','per','su','il','lo','la','i','gli','le','un','uno','una',
+  'tracce','traccia','rari','rare','radi','rade','frequenti','abbondanti','scarsi','scarse','numerosi','numerose','presenza','alcuni','alcune','qualche','piccoli','piccole','minuti','minute',
+  'contenente','contenenti','matrice','tessitura','colore','consistenza','molto','poco','mediamente','abbastanza','anche','sporadici','sporadiche','diffusi','diffuse','inclusi','inclusioni','frammenti','frammento','strato','circa']);
+function restoDescr(descr,f){
+  const stem=w=>w.length>4?w.slice(0,-1):w;
+  const voci=Object.entries(f).filter(([k])=>k[0]!=='_').flatMap(([,v])=>String(v).split(/,\s*/)).flatMap(v=>norm(v).split(/\s+/)).filter(w=>w.length>2).map(stem);
+  const nota=w=>{const n=norm(w).replace(/[^a-z0-9]/g,'');return !n||PAROLE_VUOTE.has(n)||voci.some(v=>n.startsWith(v))};
+  return String(descr).split(/\s*[,;()\[\]]\s*|\s+[-–—]\s+|\.\s+/).map(fr=>fr.trim()).filter(Boolean).map(fr=>{
+    const parole=fr.split(/\s+/);if(parole.every(nota))return'';
+    /* se qualche parola è riconosciuta, resta solo il pezzo non riconosciuto */
+    if(parole.some(w=>!PAROLE_VUOTE.has(norm(w))&&nota(w))){const r=parole.filter(w=>!nota(w)||PAROLE_VUOTE.has(norm(w)));
+      while(r.length&&PAROLE_VUOTE.has(norm(r[0])))r.shift();while(r.length&&PAROLE_VUOTE.has(norm(r[r.length-1])))r.pop();return r.join(' ')}
+    return fr}).filter(x=>x&&/[a-zàèéìòù]{3}/i.test(x)).map(x=>x[0].toUpperCase()+x.slice(1))}
 function attribuisci(sc,L,n){n=normNum(n);if(!n||!L)return;const fL=pvF(sc,L);const descr=pvDescr(sc,L),altre=[...new Set(pvStrati(sc,L).map(o=>o.x.descr).filter(d=>d&&d!==descr))];
   sezioniScavo(sc).forEach(s=>{if((s.strati||[]).some(x=>x.pv===L&&!normNum(x.us))){const {id,...dd}=s;dd.strati=dd.strati.map(x=>x.pv===L&&!normNum(x.us)?{us:n,cm:x.cm}:x);put('sezioni/'+id,dd)}});
   let u=findUs(sc,n),msg;
@@ -898,11 +914,17 @@ function renderSezione(){
       /* scheda breve dello strato */
       const tit=normNum(x.us)?'US '+normNum(x.us):x.pv?'strato '+x.pv:'strato '+(i+1),f=fOf(sc.id,x),pieni=CAMPI_STRATO.filter(([k])=>f[k]).length;
       const tg=document.createElement('button');tg.type='button';tg.className='sm ghost dettTg';tg.setAttribute('aria-expanded',String(apertiStr.has(i)));
-      tg.textContent=(apertiStr.has(i)?'▾ ':'▸ ')+'Scheda '+tit+(pieni?` (${pieni} ${pieni===1?"campo":"campi"})`:' — componenti, colore, interpretazione…');
+      tg.textContent=(apertiStr.has(i)?'▾ ':'▸ ')+'Scheda '+tit+((f._resto||[]).length?' ⚠ da controllare':'')+(pieni?` (${pieni} ${pieni===1?"campo":"campi"})`:' — componenti, colore, interpretazione…');
       const det=document.createElement('div');det.className='panel dettStr';det.hidden=!apertiStr.has(i);
-      det.innerHTML=`<div class="grid12">${CAMPI_STRATO.map(([k,l,sp])=>k==='note'?`<label class="f c12"><span>${l}</span><textarea rows="2" data-cf="${k}" placeholder="es. confronta sezioni trincea 11">${esc(f[k]||'')}</textarea></label>`
+      det.innerHTML=`${(f._resto||[]).length?`<div class="resto"><b>Non riconosciuto tra le voci</b> <span class="note">(controlla e, se serve, aggiungilo alle note)</span>
+          <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${f._resto.map((t,j)=>`<button type="button" class="sm" data-resto="${j}">＋ Note: «${esc(t)}»</button>`).join('')}
+          ${f._resto.length>1?'<button type="button" class="sm primary" data-resto="tutto">Aggiungi tutto a note</button>':''}<button type="button" class="sm ghost" data-resto="no">Ignora</button></div></div>`:''}<div class="grid12">${CAMPI_STRATO.map(([k,l,sp])=>k==='note'?`<label class="f c12"><span>${l}</span><textarea rows="2" data-cf="${k}" placeholder="es. confronta sezioni trincea 11">${esc(f[k]||'')}</textarea></label>`
         :`<div class="f c${sp}"><span>${l}${MULTI.has(k)?' <small>(più voci)</small>':''}</span>${pickHtml('c'+i+'_'+k,`<input data-cf="${k}" value="${esc(f[k]||'')}" autocomplete="off">`)}<div class="simili" data-csim="${k}"></div></div>`).join('')}</div>
         <p class="note">Le tendine sono quelle della scheda US; una voce scritta a mano entra nell'elenco. ${x.pv&&!normNum(x.us)?'Valgono per lo strato '+esc(x.pv)+' in tutte le sezioni: quando gli dai il numero vanno nella scheda US.':normNum(x.us)&&findUs(sc.id,x.us)?'Sono i campi della scheda US '+esc(normNum(x.us))+'.':'Andranno nella scheda US quando la crei.'}</p>`;
+      det.querySelectorAll('[data-resto]').forEach(b=>b.onclick=()=>{const r0=[...(f._resto||[])],j=b.dataset.resto,
+          prese=j==='tutto'?r0:j==='no'?[]:[r0[+j]],resta=j==='tutto'||j==='no'?[]:r0.filter((_,q)=>q!==+j);
+          if(prese.length){const nt=det.querySelector('[data-cf="note"]'),v=[nt.value.trim(),...prese].filter(Boolean).join('; ');nt.value=v;setCampo(sc.id,s,x,'note',v)}
+          setCampo(sc.id,s,x,'_resto',resta.length?resta:'');apertiStr.add(i);save(true)});
       tg.onclick=()=>{if(apertiStr.has(i))apertiStr.delete(i);else apertiStr.add(i);det.hidden=!apertiStr.has(i);tg.setAttribute('aria-expanded',String(!det.hidden));tg.textContent=(det.hidden?'▸ ':'▾ ')+tg.textContent.slice(2)};
       bindPick(det,k=>listaStrato(k.replace(/^c\d+_/,''),sc.id),{has:k=>MULTI.has(k.replace(/^c\d+_/,''))});
       det.querySelectorAll('[data-cf]').forEach(inp=>{const k=inp.dataset.cf,sim=det.querySelector(`[data-csim="${k}"]`);
