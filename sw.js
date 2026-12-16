@@ -1,5 +1,5 @@
 /* Taccuino sondaggi — funzionamento offline: l'app resta sul dispositivo dopo la prima apertura con la rete */
-const VER = 'ts-2026-12-06-1140';
+const VER = 'ts-2026-12-16-1700';
 const SHELL = ['./', './index.html', './iccd.js', './manifest.webmanifest', './manifest-campo.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 const CDN = ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'];
 self.addEventListener('install', e => {
@@ -17,6 +17,7 @@ self.addEventListener('activate', e => {
   })());
 });
 self.addEventListener('fetch', e => {
+  if (e.request.url.indexOf('/comune/guida.js') > 0) return;           // guida comune delle app: sempre la più recente
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET') return;                        // l'archivio (POST) passa sempre dalla rete
   if (url.hostname.endsWith('script.google.com') || url.hostname.endsWith('googleusercontent.com')) return;
